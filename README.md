@@ -192,3 +192,5 @@ itself enforce the UI's 12-character password policy.
 ---
 **Schema version**: 5 (PDF documents active)  
 **Last Updated**: Nov 2026
+
+buymeacoffee.com/probers1
