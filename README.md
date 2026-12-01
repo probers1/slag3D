@@ -192,6 +192,8 @@ itself enforce the UI's 12-character password policy.
 ---
 **Schema version**: 5 (PDF documents active)  
 **Last Updated**: Nov 2026
+
+
 <a href="https://www.buymeacoffee.com/probers1" target="_blank">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 45px !important;width: 162px !important;" >
 </a>
