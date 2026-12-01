@@ -193,4 +193,4 @@ itself enforce the UI's 12-character password policy.
 **Schema version**: 5 (PDF documents active)  
 **Last Updated**: Nov 2026
 
-buymeacoffee.com/probers1
+<script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="probers1" data-color="#FFDD00" data-emoji=""  data-font="Lato" data-text="Buy me a coffee" data-outline-color="#000000" data-font-color="#000000" data-coffee-color="#ffffff" ></script>
