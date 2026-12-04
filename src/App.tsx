@@ -293,7 +293,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 flex flex-col gap-6">
+      <main className="flex-1 max-w-[1920px] w-full mx-auto px-4 lg:px-8 py-6 flex flex-col gap-6">
         {!currentUser ? (
           <div className="my-auto py-16 flex flex-col items-center justify-center text-center">
             <div className="w-16 h-16 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-400 mb-4">
@@ -444,9 +444,9 @@ export default function App() {
             )}
 
             {/* Dashboard 2-Column Split: Collections on Left (if collections tab or user wants), Grid on Right */}
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+            <div className="flex flex-col lg:flex-row gap-6 items-start">
               {/* Left Column: Collections Hierarchy */}
-              <div className="lg:col-span-1">
+              <div className="w-full lg:w-72 xl:w-80 shrink-0">
                 <CollectionsDrawer
                   collections={collections}
                   selectedCollectionId={selectedCollectionId}
@@ -462,7 +462,7 @@ export default function App() {
               </div>
 
               {/* Right Column: Model Card Grid */}
-              <div className="lg:col-span-3 flex flex-col gap-4">
+              <div className="flex-1 min-w-0 flex flex-col gap-4">
                 {/* Header status count */}
                 <div className="flex items-center justify-between text-xs text-neutral-400 px-1">
                   <span>
@@ -497,7 +497,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 gap-4">
                     {models.map((m) => (
                       <ModelCard
                         key={m.id}
