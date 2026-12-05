@@ -24,6 +24,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
 
+  // Restore file selection state (needed for button enablement)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
   // Restore/Backup states
   const [restoring, setRestoring] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -419,12 +422,15 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
                   type="file"
                   accept=".zip"
                   ref={fileInputRef}
+                  onChange={(e) => {
+                    setSelectedFile(e.target.files?.[0] || null);
+                  }}
                   className="bg-[#121214] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full mb-2"
                   style={{ colorScheme: 'dark' }}
                 />
                 <button
                   onClick={handleRestore}
-                  disabled={restoring || !fileInputRef.current?.files?.length}
+                  disabled={restoring || !selectedFile}
                   className="w-full px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
                 >
                   {restoring ? 'Restoring...' : 'Restore Backup'}
