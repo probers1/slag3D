@@ -106,10 +106,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        {/* Mobile Hamburger Button - Always visible on small screens */}
+        {/* Mobile Hamburger Button - Visible when overflowing OR on small screens */}
         <button
           onClick={() => setIsMenuOpen(true)}
-          className="sm:hidden p-2 text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all"
+          className={`p-2 text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all ${
+            isOverflowing ? '' : 'sm:hidden'
+          }`}
         >
           <Menu className="w-5 h-5" />
         </button>
