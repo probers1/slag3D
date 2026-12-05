@@ -185,18 +185,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <button
                       onClick={onOpenAdmin}
                       title="Admin Console"
-                      className="p-2 text-neutral-400 hover:text-amber-400 hover:bg-[#23232c] border border-transparent hover:border-amber-500/30 rounded-lg transition-all"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-amber-400 hover:bg-[#23232c] border border-transparent hover:border-amber-500/30 rounded-lg transition-all whitespace-nowrap"
                     >
-                      <Shield className="w-4 h-4" />
+                      <Shield className="w-3.5 h-3.5" />
+                      Admin
                     </button>
                   )}
 
                   <button
                     onClick={onOpenPasswordModal}
                     title="Change Password"
-                    className="p-2 text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all whitespace-nowrap"
                   >
-                    <Lock className="w-4 h-4" />
+                    <Lock className="w-3.5 h-3.5" />
+                    Password
                   </button>
 
                   <div className="flex items-center gap-2 pl-2 pr-3 py-1 bg-[#1f1f27] border border-[#2f2f3d] rounded-lg text-xs">
@@ -212,9 +214,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     onClick={onLogout}
                     title="Log out"
-                    className="p-2 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 rounded-lg transition-all"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 rounded-lg transition-all whitespace-nowrap"
                   >
-                    <LogOut className="w-4 h-4" />
+                    <LogOut className="w-3.5 h-3.5" />
+                    Log out
                   </button>
                 </>
               ) : (
@@ -310,18 +313,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <button
                       onClick={onOpenAdmin}
                       title="Admin Console"
-                      className="p-2 text-neutral-400 hover:text-amber-400 hover:bg-[#23232c] border border-transparent hover:border-amber-500/30 rounded-lg transition-all"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-amber-400 hover:bg-[#23232c] border border-transparent hover:border-amber-500/30 rounded-lg transition-all whitespace-nowrap"
                     >
-                      <Shield className="w-4 h-4" />
+                      <Shield className="w-3.5 h-3.5" />
+                      Admin
                     </button>
                   )}
 
                   <button
                     onClick={onOpenPasswordModal}
                     title="Change Password"
-                    className="p-2 text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white hover:bg-[#23232c] border border-transparent hover:border-[#333340] rounded-lg transition-all whitespace-nowrap"
                   >
-                    <Lock className="w-4 h-4" />
+                    <Lock className="w-3.5 h-3.5" />
+                    Password
                   </button>
 
                   <div className="flex items-center gap-2 p-2 bg-[#1f1f27] border border-[#2f2f3d] rounded-lg text-xs">
