@@ -235,9 +235,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Hamburger menu overlay when overflowing on desktop OR on mobile */}
         {isOverflowing && isMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center">
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-20">
             <div 
-              className="bg-[#1a1a20] rounded-xl border border-[#2d2d38] p-4 w-11/12 max-w-sm max-h-[90vh] overflow-y-auto"
+              className="bg-[#1a1a20] rounded-xl border border-[#2d2d38] p-4 w-11/12 max-w-sm max-h-[80vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-4">
