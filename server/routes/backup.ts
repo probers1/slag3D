@@ -79,6 +79,14 @@ router.get('/', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     // Pipe archive to response
+    // Stream errors (unreadable files, etc.) must not crash the process or hang the response
+    archive.on('error', (streamErr: any) => {
+      console.error('[SLAG3D] Backup archive error:', streamErr?.message || streamErr);
+      cleanupSnapshot();
+      if (!res.writableEnded) {
+        res.destroy();
+      }
+    });
     archive.pipe(res);
 
     // Add manifest.json

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check, Download, Upload, DatabaseBackup } from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
 import { User } from '../types';
-import { apiFetch, getStoredToken } from '../utils/api';
+import { apiFetch } from '../utils/api';
 
 interface AdminModalProps {
   currentUserId: string;
@@ -24,8 +24,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
 
-  // Restore state
+  // Restore/Backup states
   const [restoring, setRestoring] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchUsers = async () => {
@@ -110,6 +111,51 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setError(null);
+    setSuccess(null);
+    setDownloading(true);
+
+    try {
+      const res = await apiFetch('/api/admin/backup');
+      if (!res.ok) {
+        let msg = `Backup failed (${res.status})`;
+        try {
+          const data = await res.json();
+          if (data?.error) msg = data.error;
+        } catch {}
+        throw new Error(msg);
+      }
+
+      // Guard against JSON error payloads
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        throw new Error(data?.error || 'Server returned an unexpected JSON response');
+      }
+
+      const blob = await res.blob();
+      const dispo = res.headers.get('content-disposition') || '';
+      const match = dispo.match(/filename="?([^";]+)"?/i);
+      const filename = match?.[1] || `slag3d-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setSuccess('Backup downloaded');
+    } catch (err: any) {
+      setError(err?.message || 'Backup download failed');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -348,18 +394,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
                 </h4>
                 <p className="text-xs text-neutral-400 mb-3">
                   Creates a complete backup including database, all models, files, and thumbnails.
+                  May take a moment for large vaults.
                 </p>
-                <a
-                  href={getStoredToken() ? `/api/admin/backup?token=${getStoredToken()}` : undefined}
-                  onClick={(e) => {
-                    if (!getStoredToken()) e.preventDefault();
-                  }}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors ${!getStoredToken() ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  download
+                <button
+                  onClick={handleDownloadBackup}
+                  disabled={downloading}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download Backup
-                </a>
+                  {downloading ? 'Preparing backup…' : 'Download Backup'}
+                </button>
               </div>
 
               {/* Restore Backup */}
