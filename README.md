@@ -91,6 +91,37 @@ and a short note (max 200 characters).
 
 ---
 
+## Backup & Restore
+
+Administrators can create complete backups of the vault database and all uploads via the Admin Panel.
+
+### API Endpoints
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/admin/backup` | Admin | Streams ZIP archive containing vault.db, manifest.json, and uploads/ |
+| POST | `/api/admin/backup/restore` | Admin | Restores from a backup ZIP (replaces all current data) |
+
+### Backup Contents
+
+- `vault.db` — Consistent database snapshot (via `VACUUM INTO`)
+- `manifest.json` — Metadata: app name, creation timestamp, schema version, entity counts
+- `uploads/` — All model files and thumbnails
+
+### Usage
+
+**Download**: Click "Download Backup" in the Admin → Backup & Restore section of the UI. The browser streams the ZIP to disk.
+
+**Restore**: Click "Choose File" to select a `.zip` backup, then click "Restore Backup". A confirmation dialog warns that this replaces ALL data. The server restores atomically without requiring a restart.
+
+### Test
+
+```bash
+npm run test:backup-restore
+```
+
+---
+
 ## Database Schema
 
 ```sql
@@ -190,8 +221,8 @@ itself enforce the UI's 12-character password policy.
 - Documentation: See related guides below
 
 ---
-**Schema version**: 5 (PDF documents active)  
-**Last Updated**: Nov 2026
+**Schema version**: 6
+**Last Updated**: Dec 2026
 
 
 <a href="https://www.buymeacoffee.com/probers1" target="_blank">

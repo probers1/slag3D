@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check } from 'lucide-react';
+import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check, Download, Upload, DatabaseBackup } from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
 import { User } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, getStoredToken } from '../utils/api';
 
 interface AdminModalProps {
   currentUserId: string;
@@ -23,6 +23,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
   // Reset password states
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
+
+  // Restore state
+  const [restoring, setRestoring] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchUsers = async () => {
     try {
@@ -106,6 +110,42 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
       fetchUsers();
     } catch (err: any) {
       setError(err.message);
+    }
+  };
+
+  const handleRestore = async () => {
+    const file = fileInputRef.current?.files?.[0];
+    if (!file) return;
+
+    if (!confirm('This will REPLACE ALL DATA with the backup contents. Are you absolutely sure?')) {
+      return;
+    }
+
+    setError(null);
+    setSuccess(null);
+    setRestoring(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('backup', file);
+
+      const res = await apiFetch('/api/admin/backup/restore', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Restore failed');
+
+      setSuccess('Backup restored successfully. Reloading...');
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setRestoring(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -290,6 +330,62 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* Backup & Restore Section */}
+          <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
+            <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
+              <DatabaseBackup className="w-4 h-4 text-purple-400" />
+              Backup &amp; Restore
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Download Backup */}
+              <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
+                <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+                  <Download className="w-3.5 h-3.5 text-blue-400" />
+                  Download Full Backup
+                </h4>
+                <p className="text-xs text-neutral-400 mb-3">
+                  Creates a complete backup including database, all models, files, and thumbnails.
+                </p>
+                <a
+                  href={getStoredToken() ? `/api/admin/backup?token=${getStoredToken()}` : undefined}
+                  onClick={(e) => {
+                    if (!getStoredToken()) e.preventDefault();
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors ${!getStoredToken() ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  download
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Backup
+                </a>
+              </div>
+
+              {/* Restore Backup */}
+              <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
+                <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+                  <Upload className="w-3.5 h-3.5 text-amber-400" />
+                  Restore from Backup
+                </h4>
+                <p className="text-xs text-red-300/90 mb-3">
+                  <strong>Warning:</strong> This will replace ALL current data (models, users, tags, files) with the backup contents. This action cannot be undone.
+                </p>
+                <input
+                  type="file"
+                  accept=".zip"
+                  ref={fileInputRef}
+                  className="bg-[#121214] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full mb-2"
+                  style={{ colorScheme: 'dark' }}
+                />
+                <button
+                  onClick={handleRestore}
+                  disabled={restoring || !fileInputRef.current?.files?.length}
+                  className="w-full px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                >
+                  {restoring ? 'Restoring...' : 'Restore Backup'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

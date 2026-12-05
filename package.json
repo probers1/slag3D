@@ -22,9 +22,11 @@
     "test:pdf-thumbnail": "tsx tests/pdf_thumbnail.test.ts",
     "test:tag-management": "tsx tests/tag_management.test.ts",
     "test:upload-security": "tsx tests/upload_security.test.ts",
+    "test:backup-restore": "tsx tests/backup_restore.test.ts",
     "update": "bash scripts/update.sh"
   },
   "dependencies": {
+    "archiver": "^8.0.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
     "dotenv": "^17.2.3",
@@ -46,6 +48,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "@types/archiver": "^8.0.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^4.17.21",

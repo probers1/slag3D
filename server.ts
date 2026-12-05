@@ -15,6 +15,7 @@ import { UPLOADS_DIR, ensureUploadsDirs, migrateLegacyUploads } from './server/p
 // Import Middleware & Routers
 import { authResolverMiddleware, csrfProtection } from './server/middleware.ts';
 import authRouter from './server/routes/auth.ts';
+import backupRouter from './server/routes/backup.ts';
 import adminRouter from './server/routes/admin.ts';
 import collectionsRouter from './server/routes/collections.ts';
 import modelsRouter from './server/routes/models.ts';
@@ -196,7 +197,8 @@ app.use('/uploads', (req, res) => {
 // API ROUTES & RATE LIMITING
 // =============================================================================
 
-app.use('/api/auth', authRouter); 
+app.use('/api/auth', authRouter);
+app.use('/api/admin/backup', apiLimiter, backupRouter);
 app.use('/api/admin', apiLimiter, adminRouter);
 app.use('/api/collections', apiLimiter, collectionsRouter);
 app.use('/api/models', apiLimiter, modelsRouter);
@@ -248,6 +250,10 @@ app.use((err: any, req: any, res: any, next: any) => {
   let status = err?.status || err?.statusCode || 500;
   if (err?.name === 'MulterError') {
     status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+  }
+  // Multer fileFilter errors (invalid file type) - also client errors
+  if (err?.message?.includes('Only .zip files are allowed')) {
+    status = 400;
   }
 
   res.status(status).json({ error: err?.message || 'Internal server error' });
