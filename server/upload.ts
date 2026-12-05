@@ -34,7 +34,7 @@ export {
 const execAsync = promisify(exec);
 
 // Allowed file extensions (3D models, PDF documents and safe archives)
-const ALLOWED_EXTENSIONS = ['.stl', '.3mf', '.obj', '.pdf', '.zip', '.7z'];
+const ALLOWED_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.pdf', '.zip', '.7z'];
 
 // 2D image extensions (for rejection)
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
@@ -217,7 +217,7 @@ export async function processModelFiles(
 
   if (processedFiles.length === 0) {
     throw new UploadValidationError(
-      'No valid 3D model (.stl, .3mf, .obj) or PDF document files were found in the upload.'
+      'No valid 3D model (.stl, .3mf, .obj, .scad) or PDF document files were found in the upload.'
     );
   }
 
@@ -254,7 +254,7 @@ export async function processModelFiles(
     const renderFile = primary || largestPdf;
     if (renderFile) {
       const ext = path.extname(renderFile.original_name).toLowerCase().replace('.', '');
-      const fileType = ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf'].includes(ext) ? ext as 'stl' | 'obj' | '3mf' : 'stl');
+      const fileType = ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf', 'scad'].includes(ext) ? ext as 'stl' | 'obj' | '3mf' | 'scad' : 'stl');
       enqueueThumbnailRender({
         modelId,
         filePath: resolveUploadsPath(renderFile.file_path),

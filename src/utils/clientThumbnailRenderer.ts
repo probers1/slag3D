@@ -77,7 +77,7 @@ export async function renderThumbnailInBrowser(
       const dataUrl = canvas.toDataURL('image/png');
 
       // Upload rendered thumbnail to server
-      const res = await apiFetch(`/api/models/${modelId}/thumbnail-client`, {
+      const res = await apiFetch('/api/models/' + modelId + '/thumbnail-client', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ imageBase64: dataUrl }),
@@ -100,7 +100,7 @@ export async function renderThumbnailInBrowser(
     if (ext === 'stl') {
       const loader = new STLLoader();
       if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
+        loader.setRequestHeader({ Authorization: 'Bearer ' + storedAuthToken });
       }
       const geometry = await loader.loadAsync(filePath);
       geometry.computeVertexNormals();
@@ -110,7 +110,7 @@ export async function renderThumbnailInBrowser(
     } else if (ext === 'obj') {
       const loader = new OBJLoader();
       if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
+        loader.setRequestHeader({ Authorization: 'Bearer ' + storedAuthToken });
       }
       const obj = await loader.loadAsync(filePath);
       obj.traverse((child) => {
@@ -122,7 +122,7 @@ export async function renderThumbnailInBrowser(
     } else if (ext === '3mf') {
       const loader = new ThreeMFLoader();
       if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
+        loader.setRequestHeader({ Authorization: 'Bearer ' + storedAuthToken });
       }
       const group = await loader.loadAsync(filePath);
       group.traverse((child) => {
@@ -131,6 +131,31 @@ export async function renderThumbnailInBrowser(
         }
       });
       await fitAndRender(group);
+    } else if (ext === 'scad') {
+      // SCAD files are OpenSCAD source code - render a generic orange cube placeholder
+      const scadMaterial = new THREE.MeshStandardMaterial({
+        color: 0xf97316, // Orange for SCAD
+        roughness: 0.6,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.9
+      });
+      const boxGeo = new THREE.BoxGeometry(32, 48, 24);
+      boxGeo.center();
+      const mesh = new THREE.Mesh(boxGeo, scadMaterial);
+      
+      // Add wireframe overlay
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ 
+        color: 0xffffff, 
+        transparent: true, 
+        opacity: 0.5 
+      }));
+      mesh.add(wireframe);
+      
+      await fitAndRender(mesh);
+      boxGeo.dispose();
+      scadMaterial.dispose();
     } else {
       const geom = new THREE.DodecahedronGeometry(20, 0);
       const mesh = new THREE.Mesh(geom, material);
@@ -140,7 +165,7 @@ export async function renderThumbnailInBrowser(
 
     return true;
   } catch (err) {
-    console.warn(`[SLAG3D Fallback] Client render error for model ${modelId}:`, err);
+    console.warn('[SLAG3D Fallback] Client render error for model ' + modelId + ':', err);
     return false;
   } finally {
     renderingQueue.delete(modelId);

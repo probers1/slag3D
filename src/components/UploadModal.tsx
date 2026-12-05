@@ -69,11 +69,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
       
       // Reject files without extension or with disallowed extensions
-      if (!ext || !['stl', '3mf', 'obj', 'pdf', 'zip', '7z'].includes(ext)) {
+      if (!ext || !['stl', '3mf', 'obj', 'scad', 'pdf', 'zip', '7z'].includes(ext)) {
         setUploadError({
           message: `File: ${file.name.split('.')[0] || file.name}`,
           type: 'file' as const,
-          details: 'Please use only .stl, .3mf, .obj (3D models), .pdf (documents) or .zip, .7z (archives)'
+          details: 'Please use only .stl, .3mf, .obj, .scad (3D models), .pdf (documents) or .zip, .7z (archives)'
         });
         return;
       }
@@ -230,7 +230,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <div className="mt-2 p-2 bg-red-900/50 rounded border border-red-800/30">
                     <p className="font-medium mb-1 text-red-300">Supported formats:</p>
                     <ul className="list-disc list-inside text-red-300/70 space-y-0.5">
-                      <li>.stl, .3mf, .obj (3D model files)</li>
+                      <li>.stl, .3mf, .obj, .scad (3D model files)</li>
                       <li>.pdf (documents and manuals)</li>
                       <li>.zip, .7z archives containing 3D models or PDFs</li>
                       <li>Image files (.jpg, .png) are not allowed</li>
@@ -255,7 +255,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               type="file"
               ref={fileInputRef}
               multiple
-              accept=".stl,.3mf,.obj,.pdf,.zip,.7z"
+              accept=".stl,.3mf,.obj,.scad,.pdf,.zip,.7z"
               onChange={(e) => handleFilesAdded(e.target.files)}
               className="hidden"
             />
@@ -266,7 +266,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               Drag & drop files here, or <span className="text-blue-400 underline">browse</span>
             </p>
             <p className="text-xs text-neutral-500 mt-1">
-              Supports .STL, .3MF, .OBJ, .PDF and archives (.ZIP, .7Z) up to 300MB
+              Supports .STL, .3MF, .OBJ, .SCAD, .PDF and archives (.ZIP, .7Z) up to 300MB
             </p>
           </div>
 

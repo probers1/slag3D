@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import puppeteer from "puppeteer";
 import { THUMBNAILS_DIR, THREE_BUNDLE_PATH, resolveUploadsPath } from "../server/paths.ts";
 
-export interface RenderJobData { modelId: string; filePath: string; fileType: "stl" | "obj" | "3mf" | "pdf"; }
+export interface RenderJobData { modelId: string; filePath: string; fileType: "stl" | "obj" | "3mf" | "pdf" | "scad"; }
 
 function getThreeBundle() {
   const candidates = [THREE_BUNDLE_PATH, path.resolve(process.cwd(), "lib", "three-bundle.js")];
@@ -270,10 +270,33 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
 
   let model = null;
   ${modelScript}
+  const isScad = ${fileType === 'scad' ? 'true' : 'false'};
   if (!model) {
-    const boxGeo = new THREE.BoxGeometry(32, 48, 24);
-    boxGeo.center();
-    model = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
+    if (isScad) {
+      // Create a SCAD-specific placeholder: a cube with distinctive color
+      const boxGeo = new THREE.BoxGeometry(32, 48, 24);
+      boxGeo.center();
+      model = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ 
+        color: 0xf97316, // Orange color for SCAD
+        roughness: 0.6,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.9
+      }));
+      
+      // Add a wireframe overlay for SCAD indicator
+      const edges = new THREE.EdgesGeometry(boxGeo);
+      const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ 
+        color: 0xffffff, 
+        transparent: true, 
+        opacity: 0.5 
+      }));
+      model.add(wireframe);
+    } else {
+      const boxGeo = new THREE.BoxGeometry(32, 48, 24);
+      boxGeo.center();
+      model = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
+    }
   }
   scene.add(model);
 
