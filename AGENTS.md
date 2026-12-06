@@ -9,7 +9,7 @@
 - `npm run build` → Vite client + esbuild server (`dist/server.js`, target Node 22); `npm start`
   runs the bundle. `NODE_ENV=production` is required for the bundle to serve `dist/` (otherwise Vite
   middleware).
-- `npm run typecheck` (`tsc --noEmit`, no output). There is **no** lint or format script.
+- `npm run typecheck` (`tsc --noEmit`, no output). There is **no** lint or format script. There is also no CI: the full local check sequence below is the only verification gate.
 - Tests: `npm test` (password smoke), `npm run test:upload-security`, `npm run test:prod-paths`,
   `npm run test:pdf-thumbnail`, `npm run test:tag-management`.
   - `test:prod-paths` needs `dist/index.html` from `npm run build:client`; it rebuilds the server
@@ -46,6 +46,8 @@
   `documentExtensionOf()` / `uploadableExtensionOf()`. Active content (html/js/svg) stays blocked in
   archives. Caps: 300MB/file (`server/upload.ts`), 20 files for a new model upload and 10 per
   "Add Files" request (`server/routes/models.ts`).
+- Supported 3D model extensions: `.stl`, `.obj`, `.3mf`, `.scad`, `.gcode`, `.gco`, `.g`, `.step`, `.stp`.
+  MIME types: `model/stl`, `model/obj`, `model/3mf`, `text/plain` (scad), `text/x-gcode`, `model/step`.
 
 ## Database & migrations
 
@@ -90,6 +92,26 @@
 - Page-1 thumbnails render with pdf.js inside Puppeteer (`lib/thumbnail.ts`) into the normal
   512×512 PNG. Client reader `src/components/PdfViewer.tsx` is lazy-loaded and fetches bytes via
   `apiFetch` so `Content-Disposition: attachment` is irrelevant.
+
+## G-code files
+
+- `.gcode`, `.gco`, `.g` are G-code printer language files (machine toolpath instructions). They are
+  treated as 3D model payloads (`item_type='model'`).
+- Server thumbnails render parsed G-code line segments as a cyan wireframe (X/Y/Z moves via `THREE.LineSegments`).
+- Client-side `src/utils/clientThumbnailRenderer.ts` and `ModelViewerModal.tsx` parse G-code via `fetch()` and render
+  line segments with Three.js `LineSegments`. Extrusion moves (E values) are colored blue;
+  travel moves use the default material. Falls back to cyan box if parsing yields <3 segments.
+
+## STEP/STP CAD files
+
+- `.step`, `.stp` are ISO 10303 STEP CAD exchange files containing precise B-rep geometry.
+  They are treated as 3D model payloads (`item_type='model'`).
+- **Limitation**: Server thumbnails render a violet wireframe dodecahedron placeholder.
+  Full STEP tessellation requires OpenCascade/WASM integration (`occt-import-js` package is
+  installed but not yet wired in for `lib/thumbnail.ts`). This can be done as a future
+  enhancement.
+- Client-side fallback also shows a dodecahedron placeholder (no browser-side STEP loader is
+  currently bundled).
 
 ## Operational gotchas
 
