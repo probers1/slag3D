@@ -21,7 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 /**
  * Extensions that may be written into the uploads directory.
  */
-export const MODEL_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad'];
+export const MODEL_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'];
 export const DOCUMENT_EXTENSIONS = ['.pdf'];
 export const UPLOADABLE_EXTENSIONS = [...MODEL_EXTENSIONS, ...DOCUMENT_EXTENSIONS];
 
@@ -95,6 +95,8 @@ export function mimeTypeForModelExtension(ext: string): string {
   if (ext === '.3mf') return 'model/3mf';
   if (ext === '.obj') return 'model/obj';
   if (ext === '.scad') return 'text/plain';
+  if (ext === '.gcode' || ext === '.gco' || ext === '.g') return 'text/x-gcode';
+  if (ext === '.step' || ext === '.stp') return 'model/step';
   return 'application/octet-stream';
 }
 

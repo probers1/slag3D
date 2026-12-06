@@ -34,7 +34,7 @@ export {
 const execAsync = promisify(exec);
 
 // Allowed file extensions (3D models, PDF documents and safe archives)
-const ALLOWED_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.pdf', '.zip', '.7z'];
+const ALLOWED_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp', '.pdf', '.zip', '.7z'];
 
 // 2D image extensions (for rejection)
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
@@ -49,19 +49,19 @@ function validateFile(file: Express.Multer.File): { valid: boolean; error?: Erro
   // Handle files without extension
   if (ext === '') {
     console.error(`[UPLOAD SECURITY] Rejected file without extension: ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`File ${originalName.split('.')[0] || originalName}: File has no extension. Use only .stl, .3mf, .obj (models), .pdf (documents) or .zip, .7z (archives).`) };
+    return { valid: false, error: new UploadValidationError(`File ${originalName.split('.')[0] || originalName}: File has no extension. Use only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`) };
   }
 
   // Reject image files
   if (IMAGE_EXTENSIONS.includes(ext)) {
     console.error(`[UPLOAD SECURITY] Image file rejected: ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`Image file (.${ext}) is not allowed. Supported formats: .stl, .3mf, .obj (models), .pdf (documents) or .zip, .7z (archives).`) };
+    return { valid: false, error: new UploadValidationError(`Image file (.${ext}) is not allowed. Supported formats: .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`) };
   }
 
   // Check extension against allowlist
   if (!ALLOWED_EXTENSIONS.includes('.' + ext)) {
     console.error(`[UPLOAD SECURITY] Unsupported extension: ${ext} in ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`Unsupported format (.${ext}). Only .stl, .3mf, .obj (3D models), .pdf (documents) or .zip, .7z (archives) are allowed.`) };
+    return { valid: false, error: new UploadValidationError(`Unsupported format (.${ext}). Only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (3D models), .pdf (documents) or .zip, .7z (archives) are allowed.`) };
   }
 
   // NOTE: the archive *file name* is deliberately not inspected. The archive
@@ -217,7 +217,7 @@ export async function processModelFiles(
 
   if (processedFiles.length === 0) {
     throw new UploadValidationError(
-      'No valid 3D model (.stl, .3mf, .obj, .scad) or PDF document files were found in the upload.'
+      'No valid 3D model (.stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp) or PDF document files were found in the upload.'
     );
   }
 
@@ -254,7 +254,7 @@ export async function processModelFiles(
     const renderFile = primary || largestPdf;
     if (renderFile) {
       const ext = path.extname(renderFile.original_name).toLowerCase().replace('.', '');
-      const fileType = ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf', 'scad'].includes(ext) ? ext as 'stl' | 'obj' | '3mf' | 'scad' : 'stl');
+      const fileType = ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf', 'scad', 'gcode', 'gco', 'g', 'step', 'stp'].includes(ext) ? (ext === 'gco' || ext === 'g' ? 'gcode' : ext === 'stp' ? 'step' : ext) as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step' : 'stl');
       enqueueThumbnailRender({
         modelId,
         filePath: resolveUploadsPath(renderFile.file_path),

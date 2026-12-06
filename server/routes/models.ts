@@ -190,7 +190,7 @@ router.post('/', uploadLimiter, uploadMiddleware.array('files', 20), async (req,
     const processedFiles = await processModelFiles(modelId, files);
 
     // An upload with no 3D payload is a standalone document (PDF) item.
-    const has3dFile = processedFiles.some((f) => ['.stl', '.3mf', '.obj'].includes(path.extname(f.original_name).toLowerCase()));
+    const has3dFile = processedFiles.some((f) => ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(path.extname(f.original_name).toLowerCase()));
     db.prepare(`UPDATE models SET item_type = ? WHERE id = ?`).run(has3dFile ? 'model' : 'document', modelId);
 
     // Sync tags

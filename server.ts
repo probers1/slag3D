@@ -149,6 +149,11 @@ const MODEL_CONTENT_TYPES: Record<string, string> = {
   '.3mf': 'model/3mf',
   '.obj': 'model/obj',
   '.scad': 'text/plain',
+  '.gcode': 'text/x-gcode',
+  '.gco': 'text/x-gcode',
+  '.g': 'text/x-gcode',
+  '.step': 'model/step',
+  '.stp': 'model/step',
   '.pdf': 'application/pdf',
 };
 

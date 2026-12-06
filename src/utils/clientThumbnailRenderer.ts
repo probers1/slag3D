@@ -143,19 +143,83 @@ export async function renderThumbnailInBrowser(
       const boxGeo = new THREE.BoxGeometry(32, 48, 24);
       boxGeo.center();
       const mesh = new THREE.Mesh(boxGeo, scadMaterial);
-      
+
       // Add wireframe overlay
       const edges = new THREE.EdgesGeometry(boxGeo);
-      const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ 
-        color: 0xffffff, 
-        transparent: true, 
-        opacity: 0.5 
+      const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.5
       }));
       mesh.add(wireframe);
-      
+
       await fitAndRender(mesh);
       boxGeo.dispose();
       scadMaterial.dispose();
+    } else if (ext === 'gcode' || ext === 'gco' || ext === 'g') {
+      // G-code files - parse inline and render as wireframe
+      const res = await fetch(filePath, {
+        headers: storedAuthToken ? { Authorization: 'Bearer ' + storedAuthToken } : {},
+      });
+      const text = await res.text();
+      const lines = text.split('\n');
+      const positions = [];
+      const colors = [];
+      let currentX = 0, currentY = 0, currentZ = 0;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith(';')) continue;
+
+        const match = trimmed.match(/^G[01]\s.*?X([+-]?\d*\.?\d+).*?Y([+-]?\d*\.?\d+)(?:.*?Z([+-]?\d*\.?\d+))?(?:.*?E([+-]?\d*\.?\d+))?/i);
+        if (match) {
+          const x = parseFloat(match[1]);
+          const y = parseFloat(match[2]);
+          const z = match[3] ? parseFloat(match[3]) : currentZ;
+          const e = match[4] ? parseFloat(match[4]) : null;
+
+          const isExtrusionMove = e !== null && e > 0;
+
+          // Add line segment from current position to new position
+          positions.push(currentX, currentY, currentZ, x, y, z);
+          const color = isExtrusionMove ? 0x00ffff : 0x888888; // Cyan for extrusion, gray for travel
+          colors.push(
+            (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255,
+            (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255
+          );
+
+          currentX = x;
+          currentY = y;
+          currentZ = z;
+        }
+      }
+
+      if (positions.length >= 6) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 });
+        const lineMesh = new THREE.LineSegments(geometry, lineMaterial);
+        await fitAndRender(lineMesh);
+      } else {
+        // Fallback: cyan wireframe box
+        const geom = new THREE.BoxGeometry(32, 48, 24);
+        geom.center();
+        const mesh = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geom),
+          new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 })
+        );
+        await fitAndRender(mesh);
+        geom.dispose();
+      }
+    } else if (ext === 'step' || ext === 'stp') {
+      // STEP/STP files - placeholder (violet wireframe dodecahedron)
+      const geom = new THREE.DodecahedronGeometry(20, 0);
+      const stepMaterial = new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 });
+      const mesh = new THREE.LineSegments(new THREE.EdgesGeometry(geom), stepMaterial);
+      await fitAndRender(mesh);
+      geom.dispose();
+      stepMaterial.dispose();
     } else {
       const geom = new THREE.DodecahedronGeometry(20, 0);
       const mesh = new THREE.Mesh(geom, material);

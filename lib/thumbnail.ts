@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import puppeteer from "puppeteer";
 import { THUMBNAILS_DIR, THREE_BUNDLE_PATH, resolveUploadsPath } from "../server/paths.ts";
 
-export interface RenderJobData { modelId: string; filePath: string; fileType: "stl" | "obj" | "3mf" | "pdf" | "scad"; }
+export interface RenderJobData { modelId: string; filePath: string; fileType: "stl" | "obj" | "3mf" | "pdf" | "scad" | "gcode" | "step"; }
 
 function getThreeBundle() {
   const candidates = [THREE_BUNDLE_PATH, path.resolve(process.cwd(), "lib", "three-bundle.js")];
@@ -72,6 +72,69 @@ function buildModelScript(filePath: string): string {
           console.warn('[Thumbnail] Could not parse 3MF:', err);
           model = null;
         }
+      `;
+    }
+
+    // G-code files (.gcode, .gco, .g) - parse as cyan wireframe
+    if (ext === '.gcode' || ext === '.gco' || ext === '.g') {
+      const text = fs.readFileSync(filePath, 'utf8');
+      return `
+        const gcodeText = ${JSON.stringify(text)};
+        const lines = gcodeText.split('\\n');
+        const positions = [];
+        const colors = [];
+        let currentX = 0, currentY = 0, currentZ = 0;
+        let isExtruding = false;
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith(';')) continue;
+
+          const match = trimmed.match(/^G[01]\\s.*?X([+-]?\\d*\\.?\\d+).*?Y([+-]?\\d*\\.?\\d+)(?:.*?Z([+-]?\\d*\\.?\\d+))?(?:.*?E([+-]?\\d*\\.?\\d+))?/i);
+          if (match) {
+            const x = parseFloat(match[1]);
+            const y = parseFloat(match[2]);
+            const z = match[3] ? parseFloat(match[3]) : currentZ;
+            const e = match[4] ? parseFloat(match[4]) : null;
+
+            const isExtrusionMove = e !== null && e > 0;
+            const isTravelMove = !isExtrusionMove && (match[0].startsWith('G0') || match[0].startsWith('G1'));
+
+            // Add line segment from current position to new position
+            positions.push(currentX, currentY, currentZ, x, y, z);
+            const color = isExtrusionMove ? 0x00ffff : 0x888888; // Cyan for extrusion, gray for travel
+            colors.push(
+              (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255,
+              (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255
+            );
+
+            currentX = x;
+            currentY = y;
+            currentZ = z;
+          }
+        }
+
+        if (positions.length >= 6) {
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+          const material = new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 });
+          model = new THREE.LineSegments(geometry, material);
+        } else {
+          model = null;
+        }
+      `;
+    }
+
+    // STEP/STP files - placeholder (violet wireframe dodecahedron)
+    if (ext === '.step' || ext === '.stp') {
+      return `
+        const boxGeo = new THREE.DodecahedronGeometry(24, 0);
+        boxGeo.center();
+        model = new THREE.LineSegments(
+          new THREE.EdgesGeometry(boxGeo),
+          new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 }) // Violet for STEP
+        );
       `;
     }
   } catch (err: any) {
@@ -271,6 +334,8 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
   let model = null;
   ${modelScript}
   const isScad = ${fileType === 'scad' ? 'true' : 'false'};
+  const isGcode = ${fileType === 'gcode' ? 'true' : 'false'};
+  const isStep = ${fileType === 'step' ? 'true' : 'false'};
   if (!model) {
     if (isScad) {
       // Create a SCAD-specific placeholder: a cube with distinctive color
@@ -292,6 +357,22 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
         opacity: 0.5 
       }));
       model.add(wireframe);
+    } else if (isGcode) {
+      // G-code fallback: cyan wireframe box
+      const boxGeo = new THREE.BoxGeometry(32, 48, 24);
+      boxGeo.center();
+      model = new THREE.LineSegments(
+        new THREE.EdgesGeometry(boxGeo),
+        new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 })
+      );
+    } else if (isStep) {
+      // STEP/STP fallback: violet wireframe dodecahedron
+      const boxGeo = new THREE.DodecahedronGeometry(24, 0);
+      boxGeo.center();
+      model = new THREE.LineSegments(
+        new THREE.EdgesGeometry(boxGeo),
+        new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 })
+      );
     } else {
       const boxGeo = new THREE.BoxGeometry(32, 48, 24);
       boxGeo.center();

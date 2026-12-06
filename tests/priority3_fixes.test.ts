@@ -15,19 +15,22 @@ console.log('Testing Priority 3 Fixes...');
   const db = new Database(':memory:');
   const result = runMigrations(db);
 
-  assert(result.applied.length === 3, `Expected 3 migrations applied on fresh DB, got ${result.applied.length}`);
+  // Current schema has migrations 1, 2, 4, 5, 6 (v3 was abandoned)
+  assert(result.applied.length === 5, `Expected 5 migrations applied on fresh DB, got ${result.applied.length}`);
   assert(result.applied.includes(1), 'Migration 1 should be applied');
   assert(result.applied.includes(2), 'Migration 2 should be applied');
   assert(result.applied.includes(4), 'Migration 4 should be applied');
+  assert(result.applied.includes(5), 'Migration 5 should be applied');
+  assert(result.applied.includes(6), 'Migration 6 should be applied');
   assert(Object.keys(result.errors).length === 0, 'No migration errors should occur');
 
   const verRow = db.prepare('SELECT version FROM schema_versions WHERE id = 1').get() as { version: number };
-  assert(verRow.version === 4, `Schema version should be 4, got ${verRow?.version}`);
+  assert(verRow.version === 6, `Schema version should be 6, got ${verRow?.version}`);
 
   // Test 2: Re-running on up-to-date database skips ALL migrations (Item 13)
   const rerun = runMigrations(db);
   assert(rerun.applied.length === 0, `Expected 0 migrations applied on re-run, got ${rerun.applied.length}`);
-  assert(rerun.skipped.length === 3, `Expected 3 migrations skipped, got ${rerun.skipped.length}`);
+  assert(rerun.skipped.length === 5, `Expected 5 migrations skipped, got ${rerun.skipped.length}`);
 
   db.close();
   console.log('  ✓ Item 13: Migration runner idempotency and >= version skipping verified');
