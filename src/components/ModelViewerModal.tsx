@@ -727,6 +727,26 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
     }
   };
 
+  // Delete a single file from the model (button hidden when it's the last file)
+  const handleDeleteFile = async (file: ModelFile) => {
+    if (!model) return;
+    if (!confirm(`Delete "${file.original_name}" from this model?`)) return;
+
+    try {
+      const res = await apiFetch(`/api/models/${model.id}/files/${file.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || 'File deletion failed');
+      }
+      await fetchModel();
+      onModelUpdated();
+      setSaveToast('File deleted');
+      setTimeout(() => setSaveToast(null), 2500);
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const isOwnerOrAdmin = model && (model.user_id === currentUserId || isAdmin);
   const pdfFiles = model?.files.filter(isPdfFile) || [];
   const has3dFiles = Boolean(model?.files.some((f) => !isPdfFile(f)));
@@ -1117,6 +1137,16 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                           >
                             <Download className="w-3.5 h-3.5" />
                           </a>
+
+                          {isOwnerOrAdmin && (model?.files.length || 0) > 1 && (
+                            <button
+                              onClick={() => handleDeleteFile(file)}
+                              className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors"
+                              title="Delete this file from the model"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
