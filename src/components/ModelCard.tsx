@@ -47,7 +47,7 @@ export const ModelCard: React.FC<ModelCardProps> = ({
       <div className="relative aspect-square w-full bg-[#121214] flex items-center justify-center overflow-hidden border-b border-[#252530]">
         {model.thumbnail_status === 'completed' && model.thumbnail_path ? (
           <img
-            src={model.thumbnail_path}
+            src={model.thumbnail_path + '?t=' + (model.updated_at || Date.now())}
             alt={model.title}
             className="w-full h-full object-contain p-2 group-hover:scale-[1.03] transition-transform duration-300"
             loading="lazy"

@@ -165,6 +165,15 @@ export default function App() {
     fetchModels();
   }, [fetchModels]);
 
+  // Poll for thumbnail updates when rendering completes in background
+  useEffect(() => {
+    if (!currentUser) return;
+    const interval = setInterval(() => {
+      fetchModels();
+    }, 10000); // Poll every 10 seconds for updated thumbnails
+    return () => clearInterval(interval);
+  }, [currentUser]);
+
   // Tab change handler (all, mine, favorites, collections)
   const handleTabChange = (tab: 'all' | 'mine' | 'favorites' | 'collections' | 'tags') => {
     setActiveTab(tab);
