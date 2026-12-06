@@ -574,4 +574,122 @@ router.post('/:id/files', uploadLimiter, uploadMiddleware.array('files', 10), as
     });
   }
 });
+
+// DELETE /api/models/:id/files/:fileId — Delete a single file (or entire model if last file)
+router.delete('/:id/files/:fileId', (req, res) => {
+  const { id, fileId } = req.params;
+  const userId = req.session.userId || (req as any).userId;
+  const userRole = req.session.userRole || (req as any).role;
+  if (!userId) {
+    return res.status(401).json({ error: 'Unauthorized: Missing user session or token' });
+  }
+
+  const model = db.prepare('SELECT id, user_id, title, item_type FROM models WHERE id = ?').get(id) as
+    | { id: string; user_id: string; title: string; item_type: string }
+    | undefined;
+  if (!model) {
+    return res.status(404).json({ error: 'Model not found' });
+  }
+  if (model.user_id !== userId && userRole !== 'admin') {
+    return res.status(403).json({ error: 'Permission denied' });
+  }
+
+  // Find the file
+  const file = db.prepare('SELECT * FROM files WHERE id = ? AND model_id = ?').get(fileId, id) as
+    | { id: string; file_path: string; original_name: string; is_primary_3d: number; mime_type: string }
+    | undefined;
+  if (!file) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+
+  const isPrimary = file.is_primary_3d === 1;
+
+  // Delete file from disk
+  const fullPath = resolveUploadsPath(file.file_path);
+  try {
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+    }
+  } catch (err) {
+    console.warn(`[SLAG3D] Failed to delete file ${fullPath}:`, err);
+  }
+
+  // Delete file record
+  db.prepare('DELETE FROM files WHERE id = ?').run(fileId);
+
+  // Check remaining files
+  const remainingFiles = db.prepare('SELECT * FROM files WHERE model_id = ?').all(id) as Array<{
+    id: string;
+    original_name: string;
+    file_path: string;
+    is_primary_3d: number;
+    mime_type: string;
+    file_size: number;
+  }>;;
+
+  if (remainingFiles.length === 0) {
+    // Last file deleted → delete the entire model
+    // Purge model directory and thumbnail (same as DELETE /:id)
+    const modelDir = path.join(MODELS_DIR, id);
+    try {
+      if (fs.existsSync(modelDir)) {
+        fs.rmSync(modelDir, { recursive: true, force: true });
+      }
+    } catch (err) {
+      console.warn(`[SLAG3D] Failed to delete model directory ${modelDir}:`, err);
+    }
+    const thumbPath = path.join(THUMBNAILS_DIR, `${id}.png`);
+    try {
+      if (fs.existsSync(thumbPath)) {
+        fs.unlinkSync(thumbPath);
+      }
+    } catch (err) {
+      console.warn(`[SLAG3D] Failed to delete thumbnail ${thumbPath}:`, err);
+    }
+    db.prepare('DELETE FROM models WHERE id = ?').run(id);
+    return res.json({ message: `Model "${model.title}" deleted successfully (was last file)` });
+  }
+
+  // Some files remain — update item_type and primary if needed
+  // Helper: check if extension is a 3D model payload
+  const is3DModel = (e: string) => ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(e);
+  const has3DFile = remainingFiles.some((f) => is3DModel(path.extname(f.original_name).toLowerCase()));
+
+  // Reassign primary 3D file if we deleted the old primary
+  if (isPrimary && has3DFile) {
+    const newPrimary = remainingFiles
+      .filter((f) => is3DModel(path.extname(f.original_name).toLowerCase()))
+      .sort((a, b) => (b.file_size || 0) - (a.file_size || 0))[0];
+    if (newPrimary) {
+      db.prepare('UPDATE files SET is_primary_3d = 0 WHERE model_id = ?').run(id);
+      db.prepare('UPDATE files SET is_primary_3d = 1 WHERE id = ?').run(newPrimary.id);
+      // Re-queue thumbnail render
+      const primaryExt = path.extname(newPrimary.original_name).toLowerCase().replace('.', '') as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step';
+      const relativeOrAbs = resolveUploadsPath(newPrimary.file_path);
+      enqueueThumbnailRender({
+        modelId: id,
+        filePath: relativeOrAbs,
+        fileType: ['stl', 'obj', '3mf'].includes(primaryExt) ? primaryExt : 'stl',
+      });
+    }
+  }
+
+  // Update item_type if needed
+  const newItemType = has3DFile ? 'model' : 'document';
+  if (model.item_type !== newItemType) {
+    db.prepare('UPDATE models SET item_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newItemType, id);
+    // Clear thumbnail for document-only models
+    if (newItemType === 'document') {
+      const thumbPath = path.join(THUMBNAILS_DIR, `${id}.png`);
+      try {
+        if (fs.existsSync(thumbPath)) {
+          fs.unlinkSync(thumbPath);
+        }
+      } catch {}
+      db.prepare('UPDATE models SET thumbnail_path = NULL, thumbnail_status = \'pending\' WHERE id = ?').run(id);
+    }
+  }
+
+  res.json({ message: 'File deleted successfully', remaining_files: remainingFiles.length, item_type: newItemType });
+});
 export default router;
