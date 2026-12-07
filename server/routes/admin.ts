@@ -1,9 +1,14 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+import path from 'path';
+import fs from 'fs';
 import { db } from '../db.ts';
 import { requireAdmin } from '../middleware.ts';
 import { validatePasswordStrength } from '../lib/passwordValidation.ts';
+import { THUMBNAILS_DIR, resolveUploadsPath } from '../paths.ts';
+import { enqueueThumbnailRender } from '../../lib/queue.ts';
+import { uploadableExtensionOf, mimeTypeForExtension, modelExtensionOf, documentExtensionOf } from '../lib/uploadSecurity';
 
 const router = Router();
 router.use(requireAdmin);
@@ -128,6 +133,242 @@ router.delete('/users/:id', (req, res) => {
   }
 
   res.json({ message: `User soft-deleted successfully` });
+});
+
+// File types that can be imported
+const IMPORTABLE_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp', '.pdf'];
+
+// POST /api/admin/import/folder — Bulk import files from folder structure
+// Admin creates models based on folder hierarchy:
+// - Files in root folder → each becomes a separate model
+// - Files in subfolders → all files in a subfolder become one model
+router.post('/import/folder', async (req, res) => {
+  const { folderPath, collectionId, tags, userId } = req.body;
+  const currentUserId = req.userId || req.session?.userId;
+
+  if (!folderPath || typeof folderPath !== 'string') {
+    return res.status(400).json({ error: 'folderPath is required' });
+  }
+
+  // Resolve and validate the folder path
+  const resolvedPath = path.resolve(folderPath);
+  const uploadsDir = resolveUploadsPath('/uploads');
+
+  // Security: ensure the path is under uploads directory
+  if (!resolvedPath.startsWith(uploadsDir)) {
+    return res.status(403).json({ error: 'Folder must be inside the uploads directory' });
+  }
+
+  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isDirectory()) {
+    return res.status(404).json({ error: 'Folder not found' });
+  }
+
+  // Get target user
+  let userRecord = db.prepare('SELECT id FROM users WHERE id = ?').get(currentUserId);
+  if (!userRecord && userId) {
+    userRecord = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+  }
+  if (!userRecord) {
+    return res.status(403).json({ error: 'User not found' });
+  }
+
+  try {
+    const results: { modelId: string; title: string; fileCount: number; error?: string }[] = [];
+
+    // Scan the folder for importable files
+    const entries = fs.readdirSync(resolvedPath, { withFileTypes: true });
+
+    // Separate folders from files at root level
+    const folders: string[] = [];
+    const rootFiles: string[] = [];
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        folders.push(entry.name);
+      } else if (entry.isFile()) {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (IMPORTABLE_EXTENSIONS.includes(ext)) {
+          rootFiles.push(entry.name);
+        }
+      }
+    }
+
+    // Process root files - each becomes a separate model
+    for (const file of rootFiles) {
+      const filePath = path.join(resolvedPath, file);
+      const fileExt = path.extname(file).toLowerCase();
+
+      try {
+        const stat = fs.statSync(filePath);
+        const modelId = uuidv4();
+        const modelDir = path.join(uploadsDir, 'models', modelId);
+        fs.mkdirSync(modelDir, { recursive: true });
+
+        // Move file to models directory
+        const destPath = path.join(modelDir, `${modelId}${fileExt}`);
+        fs.renameSync(filePath, destPath);
+
+        // Create database record
+        const title = path.parse(file).name;
+        db.prepare(`
+          INSERT INTO models (id, user_id, title, item_type, thumbnail_status)
+          VALUES (?, ?, ?, ?, 'pending')
+        `).run(modelId, currentUserId, title, documentExtensionOf(file) ? 'document' : 'model');
+
+        // Insert file record
+        db.prepare(`
+          INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+        `).run(uuidv4(), modelId, `${modelId}${fileExt}`, file, mimeTypeForExtension(fileExt), stat.size, `/uploads/models/${modelId}/${modelId}${fileExt}`, 1);
+
+        // Link to collection if specified
+        if (collectionId) {
+          db.prepare('INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)').run(collectionId, modelId);
+        }
+
+        // Sync tags
+        if (tags) {
+          const tagStmt = db.prepare('SELECT id FROM tags WHERE name = ? COLLATE NOCASE');
+          const tagNames = tags.split(',').map((t: string) => t.trim()).filter((t: string) => t);
+          const tagIds: string[] = [];
+          for (const t of tagNames) {
+            let tag = tagStmt.get(t) as { id: string } | undefined;
+            if (!tag) {
+              const newTagId = uuidv4();
+              db.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(newTagId, t);
+              tag = { id: newTagId };
+            }
+            tagIds.push(tag.id);
+          }
+          db.prepare('DELETE FROM model_tags WHERE model_id = ?').run(modelId);
+          for (const tagId of tagIds) {
+            db.prepare('INSERT INTO model_tags (tag_id, model_id) VALUES (?, ?)').run(tagId, modelId);
+          }
+        }
+
+        // Queue thumbnail
+        const ext = fileExt.replace('.', '') as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step' | 'pdf';
+        enqueueThumbnailRender({
+          modelId,
+          filePath: destPath,
+          fileType: ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf'].includes(ext) ? ext as 'stl' | 'obj' | '3mf' : 'stl'),
+        });
+
+        results.push({ modelId, title, fileCount: 1 });
+      } catch (err: any) {
+        results.push({ modelId: '', title: file, fileCount: 0, error: err.message });
+      }
+    }
+
+    // Process each subfolder - all files become one model per folder
+    for (const folder of folders) {
+      const folderPath = path.join(resolvedPath, folder);
+      const folderEntries = fs.readdirSync(folderPath, { withFileTypes: true });
+
+      const folderFiles: string[] = [];
+      for (const entry of folderEntries) {
+        if (entry.isFile()) {
+          const ext = path.extname(entry.name).toLowerCase();
+          if (IMPORTABLE_EXTENSIONS.includes(ext)) {
+            folderFiles.push(entry.name);
+          }
+        }
+      }
+
+      if (folderFiles.length === 0) continue;
+
+      const modelId = uuidv4();
+      const modelDir = path.join(uploadsDir, 'models', modelId);
+      fs.mkdirSync(modelDir, { recursive: true });
+
+      const processedFiles: Array<{ id: string; originalName: string; mimeType: string; size: number; filePath: string; ext: string }> = [];
+
+      for (const file of folderFiles) {
+        const filePath = path.join(folderPath, file);
+        try {
+          const stat = fs.statSync(filePath);
+          const fileExt = path.extname(file).toLowerCase();
+          const destPath = path.join(modelDir, `${modelId}${fileExt}`);
+          fs.renameSync(filePath, destPath);
+
+          processedFiles.push({
+            id: uuidv4(),
+            originalName: file,
+            mimeType: mimeTypeForExtension(fileExt),
+            size: stat.size,
+            filePath: destPath,
+            ext: fileExt,
+          });
+        } catch (err: any) {
+          // Continue with other files
+        }
+      }
+
+      if (processedFiles.length === 0) continue;
+
+      // Determine primary 3D file
+      let primaryFile = processedFiles.find(f => modelExtensionOf(f.originalName)) || processedFiles.sort((a, b) => b.size - a.size)[0];
+      if (!primaryFile) {
+        results.push({ modelId: modelId, title: folder, fileCount: processedFiles.length });
+        continue;
+      }
+
+      // Create database records
+      const itemType = modelExtensionOf(primaryFile.originalName) ? 'model' : 'document';
+      db.prepare(`
+        INSERT INTO models (id, user_id, title, item_type, thumbnail_status)
+        VALUES (?, ?, ?, ?, 'pending')
+      `).run(modelId, currentUserId, folder, itemType);
+
+      processedFiles.forEach(f => {
+        const isPrimary = f.originalName === primaryFile.originalName ? 1 : 0;
+        db.prepare(`
+          INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(f.id, modelId, path.basename(f.filePath), f.originalName, f.mimeType, f.size, `/uploads/models/${modelId}/${path.basename(f.filePath)}`, isPrimary);
+      });
+
+      // Link to collection if specified
+      if (collectionId) {
+        db.prepare('INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)').run(collectionId, modelId);
+      }
+
+      // Sync tags
+      if (tags) {
+        const tagStmt = db.prepare('SELECT id FROM tags WHERE name = ? COLLATE NOCASE');
+        const tagNames = tags.split(',').map((t: string) => t.trim()).filter((t: string) => t);
+        const tagIds: string[] = [];
+        for (const t of tagNames) {
+          let tag = tagStmt.get(t) as { id: string } | undefined;
+          if (!tag) {
+            const newTagId = uuidv4();
+            db.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(newTagId, t);
+            tag = { id: newTagId };
+          }
+          tagIds.push(tag.id);
+        }
+        db.prepare('DELETE FROM model_tags WHERE model_id = ?').run(modelId);
+        for (const tagId of tagIds) {
+          db.prepare('INSERT INTO model_tags (tag_id, model_id) VALUES (?, ?)').run(tagId, modelId);
+        }
+      }
+
+      // Queue thumbnail for primary 3D file
+      const ext = primaryFile.ext.replace('.', '') as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step' | 'pdf';
+      enqueueThumbnailRender({
+        modelId,
+        filePath: primaryFile.filePath,
+        fileType: ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf'].includes(ext) ? ext as 'stl' | 'obj' | '3mf' : 'stl'),
+      });
+
+      results.push({ modelId, title: folder, fileCount: processedFiles.length });
+    }
+
+    res.json({ message: `Imported ${results.length} model(s)`, results });
+  } catch (err: any) {
+    console.error('[ADMIN] Folder import failed:', err);
+    res.status(500).json({ error: err.message || 'Folder import failed' });
+  }
 });
 
 export default router;

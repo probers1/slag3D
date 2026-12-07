@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check, Download, Upload, DatabaseBackup } from 'lucide-react';
+import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check, Download, Upload, DatabaseBackup, Folder } from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
-import { User } from '../types';
+import { User, CollectionItem } from '../types';
 import { apiFetch } from '../utils/api';
 
 interface AdminModalProps {
   currentUserId: string;
+  collections: CollectionItem[];
   onClose: () => void;
 }
 
-export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }) => {
+export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collections, onClose }) => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
   // Restore/Backup states
   const [restoring, setRestoring] = useState(false);
   const [downloading, setDownloading] = useState(false);
+
+  // Folder import states
+  const [importFolderPath, setImportFolderPath] = useState('');
+  const [importCollectionId, setImportCollectionId] = useState('');
+  const [importTags, setImportTags] = useState('');
+  const [importing, setImporting] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchUsers = async () => {
@@ -195,6 +202,42 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
     } finally {
       setRestoring(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // Folder import handler
+  const handleFolderImport = async () => {
+    if (!importFolderPath.trim()) return;
+
+    setError(null);
+    setSuccess(null);
+    setImporting(true);
+
+    try {
+      const res = await apiFetch('/api/admin/import/folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          folderPath: importFolderPath.trim(),
+          collectionId: importCollectionId || null,
+          tags: importTags.trim() || null,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || 'Folder import failed');
+      }
+
+      setSuccess('Folder imported successfully');
+      setImportFolderPath('');
+      setImportCollectionId('');
+      setImportTags('');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -438,9 +481,61 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, onClose }
               </div>
             </div>
           </div>
+
+          {/* Bulk Folder Import Section */}
+          <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
+            <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
+              <Folder className="w-4 h-4 text-cyan-400" />
+              Bulk Folder Import
+            </h3>
+            <p className="text-xs text-neutral-400 mb-4">
+              Import 3D model files from a server folder. Structure determines model creation:
+            </p>
+            <ul className="text-xs text-neutral-400 mb-3 list-disc list-inside">
+              <li>Files in root → each becomes a separate model</li>
+              <li>Subfolder → all files become one model</li>
+            </ul>
+
+            <input
+              type="text"
+              placeholder="/uploads/models/import"
+              value={importFolderPath}
+              onChange={(e) => setImportFolderPath(e.target.value)}
+              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-2"
+            />
+
+            <select
+              value={importCollectionId}
+              onChange={(e) => setImportCollectionId(e.target.value)}
+              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-2"
+            >
+              <option value="">No collection</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="text"
+              placeholder="Tags (comma-separated)"
+              value={importTags}
+              onChange={(e) => setImportTags(e.target.value)}
+              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-3"
+            />
+
+            <button
+              onClick={handleFolderImport}
+              disabled={importing || !importFolderPath.trim()}
+              className="w-full px-3 py-1.5 text-xs font-medium text-white bg-cyan-600 hover:bg-cyan-500 disabled:bg-cyan-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+            >
+              {importing ? 'Importing...' : 'Import Folder'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   </ErrorBoundary>
-  );
+ );
 };

@@ -588,6 +588,7 @@ export default function App() {
       {isAdminOpen && currentUser && (
         <AdminModal
           currentUserId={currentUser.id}
+          collections={collections}
           onClose={() => setIsAdminOpen(false)}
         />
       )}
