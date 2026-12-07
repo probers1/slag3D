@@ -33,11 +33,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
   const [downloading, setDownloading] = useState(false);
 
   // Folder import states
-  const [importFolderPath, setImportFolderPath] = useState('');
   const [importCollectionId, setImportCollectionId] = useState('');
+  const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [importTags, setImportTags] = useState('');
   const [importing, setImporting] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const folderInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchUsers = async () => {
     try {
@@ -201,36 +202,44 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
       setError(err.message);
     } finally {
       setRestoring(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (folderInputRef.current) folderInputRef.current.value = ''
     }
   };
 
-  // Folder import handler
+
   const handleFolderImport = async () => {
-    if (!importFolderPath.trim()) return;
+    const files = selectedFiles;
+    if (!files || files.length === 0) return;
 
     setError(null);
     setSuccess(null);
     setImporting(true);
 
+    const formData = new FormData();
+    const relativePaths: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i] as any;
+      formData.append('files', file);
+      relativePaths.push(file.webkitRelativePath || file.name);
+    }
+    formData.append('relativePaths', JSON.stringify(relativePaths));
+    formData.append('collectionId', importCollectionId || '');
+    formData.append('tags', importTags || '');
+
     try {
-      const res = await apiFetch('/api/admin/import/folder', {
+      const res = await apiFetch('/api/admin/import/local-folder', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          folderPath: importFolderPath.trim(),
-          collectionId: importCollectionId || null,
-          tags: importTags.trim() || null,
-        }),
+        body: formData,
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || 'Folder import failed');
+        throw new Error(data?.error || 'Failed to import local folder');
       }
 
       setSuccess('Folder imported successfully');
-      setImportFolderPath('');
+      setSelectedFiles(null);
       setImportCollectionId('');
       setImportTags('');
       setTimeout(() => setSuccess(null), 3000);
@@ -240,6 +249,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
       setImporting(false);
     }
   };
+
 
   return (
     <ErrorBoundary>
@@ -464,7 +474,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
                 <input
                   type="file"
                   accept=".zip"
-                  ref={fileInputRef}
+ref={fileInputRef}
                   onChange={(e) => {
                     setSelectedFile(e.target.files?.[0] || null);
                   }}
@@ -488,46 +498,28 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
               <Folder className="w-4 h-4 text-cyan-400" />
               Bulk Folder Import
             </h3>
-            <p className="text-xs text-neutral-400 mb-4">
-              Import 3D model files from a server folder. Structure determines model creation:
+            
+            <p className="text-xs text-neutral-400 mb-3">
+              Select a local folder to import files with structure intact:
             </p>
-            <ul className="text-xs text-neutral-400 mb-3 list-disc list-inside">
-              <li>Files in root → each becomes a separate model</li>
-              <li>Subfolder → all files become one model</li>
-            </ul>
-
-            <input
-              type="text"
-              placeholder="/uploads/models/import"
-              value={importFolderPath}
-              onChange={(e) => setImportFolderPath(e.target.value)}
-              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-2"
-            />
-
-            <select
-              value={importCollectionId}
-              onChange={(e) => setImportCollectionId(e.target.value)}
-              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-2"
-            >
-              <option value="">No collection</option>
-              {collections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              placeholder="Tags (comma-separated)"
-              value={importTags}
-              onChange={(e) => setImportTags(e.target.value)}
-              className="w-full bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 mb-3"
-            />
 
             <button
+onClick={() => folderInputRef.current?.click()}
+              className="w-full mb-2 px-3 py-1.5 text-xs font-medium text-cyan-400 bg-[#141417] border border-cyan-800 rounded-lg hover:bg-cyan-900/20 transition-colors text-center"
+            >
+              {selectedFiles ? `${selectedFiles.length} files selected` : 'Select Folder'}
+            </button>
+            <input
+              type="file"
+              className="hidden"
+              {...({ webkitdirectory: '', directory: '' } as any)}
+              multiple
+ref={folderInputRef}
+              onChange={(e) => setSelectedFiles(e.target.files)}
+            />
+<button
               onClick={handleFolderImport}
-              disabled={importing || !importFolderPath.trim()}
+              disabled={importing || !selectedFiles}
               className="w-full px-3 py-1.5 text-xs font-medium text-white bg-cyan-600 hover:bg-cyan-500 disabled:bg-cyan-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
             >
               {importing ? 'Importing...' : 'Import Folder'}
