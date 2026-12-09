@@ -1,23 +1,18 @@
-const TOKEN_KEY = 'slag3d_auth_token';
 const USER_KEY = 'slag3d_user';
 const CSRF_TOKEN_KEY = 'slag3d_csrf_token';
 
+// The access token is kept in memory only (item #4): it is never written to
+// localStorage, so an XSS payload cannot exfiltrate a persisted credential.
+// It survives SPA navigation within the tab but is gone on reload — reloads
+// authenticate via the httpOnly session cookie, which is the primary path.
+let inMemoryToken: string | null = null;
+
 export function getStoredToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return inMemoryToken;
 }
 
 export function setStoredToken(token: string | null) {
-  try {
-    if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_KEY);
-    }
-  } catch {}
+  inMemoryToken = token;
 }
 
 export function setStoredUser<T>(user: T | null) {
