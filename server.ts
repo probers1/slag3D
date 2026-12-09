@@ -13,7 +13,7 @@ import { initDatabase, db } from './server/db.ts';
 import { UPLOADS_DIR, ensureUploadsDirs, migrateLegacyUploads } from './server/paths.ts';
 
 // Import Middleware & Routers
-import { authResolverMiddleware, csrfProtection } from './server/middleware.ts';
+import { authResolverMiddleware, csrfProtection, SESSION_SECRET } from './server/middleware.ts';
 import { recoverStuckThumbnailJobs, requestQueueShutdown, renderQueue } from './lib/queue.ts';
 import authRouter from './server/routes/auth.ts';
 import backupRouter from './server/routes/backup.ts';
@@ -38,59 +38,9 @@ const apiLimiter = rateLimit({
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// =============================================================================
-// CRITICAL SECURITY FIXES
-// =============================================================================
-
-// SESSION_SECRET Validation
-if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-  console.error(
-    '[SLAG3D CRITICAL ERROR] SESSION_SECRET must be configured.\n' +
-    'Generate a secure random string (min 32 chars): openssl rand -base64 48\n' +
-    'Then set SESSION_SECRET value in your .env file before starting the server.'
-  );
-  process.exit(1);
-}
-
-const isPlaceholder = (s: string) =>
-  s.includes('<') || s.includes('>') || /example|placeholder/i.test(s) || s === 'slag3d-vault-super-secure-key-2026';
-
-if (isPlaceholder(process.env.SESSION_SECRET)) {
-  console.error('[SLAG3D SECURITY ERROR] SESSION_SECRET contains placeholder text.');
-  process.exit(1);
-}
-
-// JWT_SECRET Validation
-const jwtSecret = process.env.JWT_SECRET;
-if (!jwtSecret || jwtSecret.length < 32) {
-  console.error('[SLAG3D CRITICAL SECURITY ERROR] JWT_SECRET is missing or too short.', {
-    requiredMinLength: 32,
-    providedLength: jwtSecret ? jwtSecret.length : 'NOT SET'
-  });
-  process.exit(1);
-}
-
-if (isPlaceholder(jwtSecret)) {
-  console.error('[SLAG3D CRITICAL ERROR] JWT_SECRET contains example/placeholder text.');
-  process.exit(1);
-}
-
-// REFRESH_TOKEN_SECRET Validation
-const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET;
-if (!refreshTokenSecret || refreshTokenSecret.length < 32) {
-  console.error('[SLAG3D CRITICAL SECURITY ERROR] REFRESH_TOKEN_SECRET is missing or too short.', {
-    requiredMinLength: 32,
-    providedLength: refreshTokenSecret ? refreshTokenSecret.length : 'NOT SET'
-  });
-  process.exit(1);
-}
-
-if (isPlaceholder(refreshTokenSecret)) {
-  console.error('[SLAG3D CRITICAL ERROR] REFRESH_TOKEN_SECRET contains example/placeholder text.');
-  process.exit(1);
-}
-
-console.log('[SLAG3D SECURITY] Security validation passed - JWT_SECRET, REFRESH_TOKEN_SECRET & SESSION_SECRET properly configured');
+// Secret validation (JWT_SECRET, REFRESH_TOKEN_SECRET, SESSION_SECRET) runs at
+// module load via server/middleware.ts -> lib/secrets.ts (single source of
+// truth). No duplicate checks here.
 
 // Initialize DB schema & run pending migrations before accepting connections
 try {
@@ -127,7 +77,7 @@ const sessionStore = new SqliteSessionStore();
 app.use(
   session({
     store: sessionStore,
-    secret: process.env.SESSION_SECRET,
+    secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {

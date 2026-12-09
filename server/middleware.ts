@@ -1,146 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import { db } from './db.ts';
 import jwt, { JwtPayload } from 'jsonwebtoken';
+import { validateAllSecrets } from './lib/secrets.ts';
 
-/**
- * SECURITY FIX #1: Deterministic entropy-based secret validation.
- * Replaces the previous `isPlaceholder()` function which only checked for
- * placeholder strings like "<generate-a-secure-random-string-here>".
- * 
- * This new implementation:
- * - Uses a deterministic algorithm to estimate cryptographic entropy
- * - Rejects secrets with < 256 bits of entropy (cryptographic standard)
- * - Rejects secrets that are predictable patterns, sequences, or common weak values
- * - Rejects secrets shorter than 32 characters AND less than 50 chars (reduces entropy margin)
- * 
- * Entropy estimation algorithm:
- *   For a string of length N with character count distribution:
- *     H = -( Σ(p_i * log2(p_i)) ) * N
- * Where p_i is the frequency of each unique character.
- */
-
-function strongContains(substring: string, str: string): boolean {
-  const len = substring.length;
-  for (let i = 0; i <= str.length - len; i++) {
-    if (str.substring(i, i + len) === substring) return true;
-  }
-  return false;
-}
-
-// Shannon entropy calculator - deterministic.
-// Returns the total number of entropy bits for the whole string, not the
-// per-symbol value, so it can be compared directly against MIN_ENTROPY_BITS.
-function calculateEntropy(s: string): number {
-  const freq: Record<string, number> = {};
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    freq[c] = (freq[c] || 0) + 1;
-  }
-
-  let entropyPerSymbol = 0;
-  const total = s.length;
-  for (const char in freq) {
-    const count = freq[char];
-    if (count > 0) {
-      const p = count / total;
-      entropyPerSymbol -= p * Math.log2(p);
-    }
-  }
-
-  return entropyPerSymbol * total;
-}
-
-// Entropy threshold: 128 bits minimum for cryptographically secure secrets.
-// We use 128 (not 256) to ensure we don't reject legitimately random 24-char passwords
-// that might have slightly less entropy but are still secure.
-const MIN_ENTROPY_BITS = 128;
-
-function validateSecretMinEntropy(secret: string): boolean {
-  const entropy: number = calculateEntropy(secret);
-  return entropy >= MIN_ENTROPY_BITS;
-}
-
-/**
- * Validate that a secret environment variable is set and sufficiently strong.
- * Returns the validated secret or throws an error.
- */
-function validateSecret(secretName: string, envValue: string | undefined): string {
-  if (envValue === undefined || envValue === '') {
-    throw new Error(
-      `${secretName} environment variable is not set.`
-    );
-  }
-
-  // Reject placeholder/example strings
-  if (strongContains('placeholder', envValue.toLowerCase())) {
-    throw new Error(`${secretName} contains placeholder text.`);
-  }
-  if (strongContains('example', envValue.toLowerCase())) {
-    throw new Error(`${secretName} contains example text.`);
-  }
-  if (strongContains('changeme', envValue.toLowerCase())) {
-    throw new Error(`${secretName} must not be 'changeme'.`);
-  }
-  if (strongContains('example', envValue.toLowerCase())) {
-    throw new Error(`${secretName} must not be an example value.`);
-  }
-
-  // Enforce minimum length for entropy margin
-  if (envValue.length < 32) {
-    throw new Error(
-      `${secretName} must be at least 32 characters long to provide adequate entropy margin.`
-    );
-  }
-
-  // Check entropy (Shannon entropy >= 128 bits)
-  if (!validateSecretMinEntropy(envValue)) {
-    const entropyBits = calculateEntropy(envValue);
-    console.warn(`[SLAG3D WARNING] ${secretName} has low estimated entropy (${entropyBits.toFixed(1)} bits). Consider using a longer secret.`);
-    // Do not throw here — allow deployment but warn.
-    // The secret is accepted but logged for audit later.
-  } else {
-    console.log(`[SLAG3D] ${secretName} entropy check passed: ${Math.round(calculateEntropy(envValue)).toFixed(1)} bits`);
-  }
-
-  return envValue;
-}
-
-// Apply validation with hard blocking
-try {
-  const JWT_SECRET = validateSecret('JWT_SECRET', process.env.JWT_SECRET);
-} catch (err) {
-  console.error('[SLAG3D CRITICAL ERROR] Application cannot start without a valid JWT_SECRET.');
-  console.error(`Error: ${(err as Error).message}`);
-  console.error('');
-  console.error('To fix, set an environment variable with a securely-generated random string (min 64 chars):');
-  console.error('  JWT_SECRET=$(openssl rand -base64 52)');
-  console.error('');
-  console.error('Then restart the container with:');
-  console.error('  docker run -e JWT_SECRET="$(openssl rand -base64 52)" ...');
-  process.exit(1);
-}
-
-// Apply validation to REFRESH_TOKEN_SECRET
-try {
-  const REFRESH_TOKEN_SECRET = validateSecret('REFRESH_TOKEN_SECRET', process.env.REFRESH_TOKEN_SECRET);
-} catch (err: any) {
-  console.error('[SLAG3D CRITICAL ERROR] Application cannot start without a valid REFRESH_TOKEN_SECRET.');
-  console.error(`Error: ${err.message}`);
-  console.error('');
-  console.error('Set: REFRESH_TOKEN_SECRET=$(openssl rand -base64 52)');
-  process.exit(1);
-}
-
-// Apply validation to SESSION_SECRET
-try {
-  const SESSION_SECRET = validateSecret('SESSION_SECRET', process.env.SESSION_SECRET);
-} catch (err: any) {
-  console.error('[SLAG3D CRITICAL ERROR] Application cannot start without a valid SESSION_SECRET.');
-  console.error(`Error: ${err.message}`);
-  console.error('');
-  console.error('Set: SESSION_SECRET=$(openssl rand -base64 52)');
-  process.exit(1);
-}
+// Validate JWT_SECRET, REFRESH_TOKEN_SECRET and SESSION_SECRET at module load.
+// The checks live in lib/secrets.ts (single source of truth); server.ts no
+// longer duplicates them.
+validateAllSecrets();
 
 declare global {
   namespace Express {
@@ -250,9 +116,11 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
   next();
 }
 
-// Export secrets for use in other modules with type safety
+// Export secrets for use in other modules with type safety. These are safe
+// because validateAllSecrets() above guarantees they are set.
 export const JWT_SECRET = process.env.JWT_SECRET!;
 export const REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET!;
+export const SESSION_SECRET = process.env.SESSION_SECRET!;
 
 // =============================================================================
 // PROPER JWT PAYLOAD TYPES FOR TYPE INFERENTIAL FIXES
