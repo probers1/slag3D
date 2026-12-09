@@ -57,6 +57,43 @@ recoverStuckThumbnailJobs();
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 
+// =============================================================================
+// SECURITY HEADERS (item #4): Content-Security-Policy, frame and referrer
+// hardening. Applied to every response (dev and prod) so the SPA, the API and
+// /uploads all carry the same policy.
+//
+// Policy notes:
+// - script-src 'self' only: the production build emits external module scripts
+//   (verified: dist/index.html has no inline <script>). Dev mode needs
+//   'unsafe-eval' for Vite's HMR transform pipeline.
+// - style-src allows 'unsafe-inline' because Tailwind/React emit inline style
+//   attributes; this is a lower-risk allowance than inline scripts.
+// - connect-src 'self' blob: data: covers apiFetch, Three.js XHR loads and
+//   URL.createObjectURL blob downloads.
+// - frame-ancestors 'none' + X-Frame-Options DENY stop clickjacking; the app
+//   is never embedded in an iframe.
+// =============================================================================
+const cspDirectives = [
+  "default-src 'self'",
+  process.env.NODE_ENV === 'production' ? "script-src 'self'" : "script-src 'self' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', cspDirectives);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+
 // Set realistic limits to protect memory footprint (use multer on upload routes for large 3D files)
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
