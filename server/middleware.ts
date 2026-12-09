@@ -165,11 +165,18 @@ declare module 'express-session' {
  * Global middleware to resolve user from JWT token header or session cookie.
  */
 export function authResolverMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Priority 1: Check Authorization header, x-auth-token, or query token
+  // Priority 1: Check Authorization header or x-auth-token header.
+  // Query-param tokens (?token=, ?auth=) are ONLY accepted for /uploads/*
+  // media requests (download anchors, <img> tags, PDF viewer links) — tokens
+  // in URLs leak via access logs, browser history, and Referer headers, so
+  // they are never honored on JSON API routes.
   const authHeader = req.headers.authorization;
   const xAuthToken = req.headers['x-auth-token'];
-  const queryToken = typeof req.query?.token === 'string' ? req.query.token
-    : typeof req.query?.auth === 'string' ? req.query.auth : undefined;
+  const isUploadsPath = req.path.startsWith('/uploads');
+  const queryToken = isUploadsPath
+    ? (typeof req.query?.token === 'string' ? req.query.token
+        : typeof req.query?.auth === 'string' ? req.query.auth : undefined)
+    : undefined;
 
   let token: string | undefined;
   if (authHeader && authHeader.startsWith('Bearer ')) {

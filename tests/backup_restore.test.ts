@@ -191,7 +191,9 @@ async function main() {
 
   // Download backup
   console.log('\n--- Downloading backup ---');
-  const res = await fetch(`${BASE}/api/admin/backup?token=${accessToken}`);
+  const res = await fetch(`${BASE}/api/admin/backup`, {
+    headers: { 'Authorization': `Bearer ${accessToken}` },
+  });
   assert(res.ok, `Backup download returned ${res.status}`);
   const backupZip = Buffer.from(await res.arrayBuffer());
   console.log(`  ✓ Backup downloaded (${backupZip.length} bytes)`);

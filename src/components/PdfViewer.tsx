@@ -14,7 +14,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import type { ModelFile } from '../types';
-import { apiFetch, getStoredToken } from '../utils/api';
+import { apiFetch } from '../utils/api';
 
 interface PdfViewerProps {
   file: ModelFile;
@@ -272,10 +272,25 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     setScale((current) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number((current + delta).toFixed(2)))));
   };
 
-  const downloadUrl = useMemo(() => {
-    const token = getStoredToken();
-    return token ? `${file.file_path}?token=${encodeURIComponent(token)}` : file.file_path;
-  }, [file.file_path]);
+  // Download via apiFetch (Bearer header) instead of a ?token= URL, so the
+  // access token never appears in the URL, logs, or history.
+  const handleDownload = useCallback(async () => {
+    try {
+      const res = await apiFetch(file.file_path);
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.original_name || 'document.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[PdfViewer] Download failed:', err);
+    }
+  }, [file.file_path, file.original_name]);
 
   return (
     <div className="h-full w-full flex flex-col bg-[#101014]">
@@ -373,14 +388,14 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
           )}
         </form>
 
-        <a
-          href={downloadUrl}
-          download={file.original_name}
+        <button
+          type="button"
+          onClick={handleDownload}
           className="p-1.5 rounded text-neutral-300 hover:text-white hover:bg-white/10"
           title="Download PDF"
         >
           <Download className="w-4 h-4" />
-        </a>
+        </button>
       </div>
 
       {/* Document stage */}
