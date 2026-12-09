@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload security tests
+        run: npm run test:upload-security
+
+      - name: Production path tests
+        run: npm run test:prod-paths
+
+      - name: PDF thumbnail tests
+        run: npm run test:pdf-thumbnail
+
+      - name: Tag management tests
+        run: npm run test:tag-management
+
+      - name: Backup/restore tests
+        run: npm run test:backup-restore
+
+      - name: Smoke tests
+        run: npm test
+
+      - name: Priority fixes tests
+        run: npx tsx tests/priority2_fixes.test.ts
+
+      - name: Shutdown recovery tests
+        run: node --import tsx tests/shutdown_recovery.test.ts
