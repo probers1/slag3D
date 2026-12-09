@@ -35,6 +35,10 @@ export const dbPath = resolveDbPath();
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+// Wait up to 5s for a write lock instead of failing immediately with
+// SQLITE_BUSY when the thumbnail queue and request handlers write
+// concurrently.
+db.pragma('busy_timeout = 5000');
 
 // Export the database instance
 export { db };
