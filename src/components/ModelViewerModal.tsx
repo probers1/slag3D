@@ -728,6 +728,26 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
   };
 
   // Delete a single file from the model (button hidden when it's the last file)
+  // Download a file via apiFetch (Bearer header) so token-only sessions work
+  // even when the session cookie is absent/expired.
+  const handleDownloadFile = async (file: ModelFile) => {
+    try {
+      const res = await apiFetch(file.file_path);
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.original_name || 'file';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[ModelViewerModal] Download failed:', err);
+    }
+  };
+
   const handleDeleteFile = async (file: ModelFile) => {
     if (!model) return;
     if (!confirm(`Delete "${file.original_name}" from this model?`)) return;
@@ -1129,14 +1149,14 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                             </button>
                           )}
 
-                          <a
-                            href={file.file_path}
-                            download={file.original_name}
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadFile(file)}
                             className="p-1.5 text-neutral-400 hover:text-white hover:bg-white/10 rounded transition-colors"
                             title="Download file"
                           >
                             <Download className="w-3.5 h-3.5" />
-                          </a>
+                          </button>
 
                           {isOwnerOrAdmin && (model?.files.length || 0) > 1 && (
                             <button
