@@ -25,6 +25,17 @@ export const MODEL_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gc
 export const DOCUMENT_EXTENSIONS = ['.pdf'];
 export const UPLOADABLE_EXTENSIONS = [...MODEL_EXTENSIONS, ...DOCUMENT_EXTENSIONS];
 
+// Archive containers accepted at upload time. They are never stored as-is:
+// they are extracted and each entry is re-validated against UPLOADABLE_EXTENSIONS.
+export const ARCHIVE_EXTENSIONS = ['.zip', '.7z'];
+
+/** True when the filename is an accepted archive container (.zip / .7z). */
+export function isArchiveExtension(filename: string): boolean {
+  if (!filename) return false;
+  const ext = path.extname(String(filename)).toLowerCase();
+  return ARCHIVE_EXTENSIONS.includes(ext);
+}
+
 export interface ExtractedFileInfo {
   id: string;
   filename: string;

@@ -14,6 +14,10 @@ import {
   modelExtensionOf,
   documentExtensionOf,
   uploadableExtensionOf,
+  isArchiveExtension,
+  ARCHIVE_EXTENSIONS,
+  MODEL_EXTENSIONS,
+  DOCUMENT_EXTENSIONS,
   safeStoredFilename,
   type ExtractedFileInfo,
 } from './lib/uploadSecurity.ts';
@@ -21,20 +25,24 @@ import {
 // Re-export the upload security primitives so existing import sites keep working.
 export {
   DOCUMENT_EXTENSIONS,
+  MODEL_EXTENSIONS,
+  ARCHIVE_EXTENSIONS,
   UploadValidationError,
   extractZipArchive,
   mimeTypeForExtension,
   modelExtensionOf,
   documentExtensionOf,
   uploadableExtensionOf,
+  isArchiveExtension,
   safeStoredFilename,
   type ExtractedFileInfo,
 } from './lib/uploadSecurity.ts';
 
 const execAsync = promisify(exec);
 
-// Allowed file extensions (3D models, PDF documents and safe archives)
-const ALLOWED_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp', '.pdf', '.zip', '.7z'];
+// Allowed upload extensions come from the single source of truth in
+// lib/uploadSecurity.ts: 3D models, PDF documents, and archive containers.
+const ALLOWED_EXTENSIONS = [...MODEL_EXTENSIONS, ...DOCUMENT_EXTENSIONS, ...ARCHIVE_EXTENSIONS];
 
 // 2D image extensions (for rejection)
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
