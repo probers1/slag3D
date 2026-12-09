@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { v4 as uuidv4 } from 'uuid';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -76,7 +77,7 @@ const REFRESH_SECRET = 'test_refresh_secret_at_least_32_characters_long_67890';
   console.log('  ✓ Item 7: Admin self-deletion and last-admin guard verified');
 }
 
-// Test 3: JWT Refresh token fallback resolution
+// Test 3: Refresh tokens are scoped to /api/auth/refresh and stored hashed
 {
   const db = new Database(':memory:');
   db.exec(`
@@ -90,36 +91,34 @@ const REFRESH_SECRET = 'test_refresh_secret_at_least_32_characters_long_67890';
   // Issue a refresh token signed with REFRESH_SECRET
   const random = 'abcd1234efgh';
   const refreshToken = jwt.sign({ data: `${random}:${userId}` }, REFRESH_SECRET, { expiresIn: '7d' });
-  db.prepare('INSERT INTO auth_tokens VALUES (?, ?)').run(refreshToken, userId);
+  const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+  db.prepare('INSERT INTO auth_tokens VALUES (?, ?)').run(tokenHash, userId);
 
-  // Simulate token resolution when client passes refresh token in Authorization header
-  let tokenResolved = false;
-  let resolvedUserId: string | undefined;
+  // The raw token must never be persisted
+  const rawStored = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(userId) as { token: string } | undefined;
+  assert(rawStored !== undefined && rawStored.token !== refreshToken, 'Raw refresh token must not be stored in plaintext');
+  assert(rawStored !== undefined && rawStored.token === tokenHash, 'Stored refresh token should be its SHA-256 hash');
 
+  // Refresh endpoint resolution: verify JWT, then compare hash of presented token
+  const decodedRefresh = jwt.verify(refreshToken, REFRESH_SECRET) as { data: string };
+  const [_, extractedUserId] = decodedRefresh.data.split(':');
+  const stored = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(extractedUserId) as { token: string } | undefined;
+  const refreshAccepted = !!stored && stored.token === crypto.createHash('sha256').update(refreshToken).digest('hex');
+  assert(refreshAccepted === true, 'Refresh endpoint should accept a valid hashed refresh token');
+
+  // General API auth must NOT resolve a refresh token: access-token verification fails
+  // and there is no refresh fallback anymore, so the request stays unauthenticated.
+  let generalAuthResolved = false;
   try {
-    // 1. Try access token with JWT_SECRET (will throw because token was signed with REFRESH_SECRET)
     jwt.verify(refreshToken, JWT_SECRET);
-  } catch (_accessErr) {
-    // 2. Catch fallback: verify with REFRESH_SECRET
-    try {
-      const decodedRefresh = jwt.verify(refreshToken, REFRESH_SECRET) as { data: string };
-      const [_, extractedUserId] = decodedRefresh.data.split(':');
-      const stored = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(extractedUserId) as { token: string } | undefined;
-      if (stored && stored.token === refreshToken) {
-        const u = db.prepare('SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)').get(extractedUserId) as any;
-        if (u) {
-          tokenResolved = true;
-          resolvedUserId = extractedUserId;
-        }
-      }
-    } catch {}
+    generalAuthResolved = true; // would mean the refresh token passed as an access token
+  } catch {
+    generalAuthResolved = false;
   }
-
-  assert(tokenResolved === true, 'Refresh token fallback resolution should succeed');
-  assert(resolvedUserId === userId, 'Resolved user ID should match');
+  assert(generalAuthResolved === false, 'Refresh token must not authenticate as an access token');
 
   db.close();
-  console.log('  ✓ Item 8: Refresh token fallback verification verified');
+  console.log('  ✓ Item 8: Refresh token scoping + hashed storage verified');
 }
 
 // Test 4: Archive upload security checks

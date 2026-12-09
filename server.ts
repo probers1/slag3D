@@ -14,6 +14,7 @@ import { UPLOADS_DIR, ensureUploadsDirs, migrateLegacyUploads } from './server/p
 
 // Import Middleware & Routers
 import { authResolverMiddleware, csrfProtection } from './server/middleware.ts';
+import { recoverStuckThumbnailJobs, requestQueueShutdown, renderQueue } from './lib/queue.ts';
 import authRouter from './server/routes/auth.ts';
 import backupRouter from './server/routes/backup.ts';
 import adminRouter from './server/routes/admin.ts';
@@ -98,6 +99,10 @@ try {
   console.error('[SLAG3D] Database initialization failed:', err);
   process.exit(1);
 }
+
+// Recover thumbnail jobs left in 'processing' by a previous process that died
+// mid-render; the in-memory queue does not survive restarts.
+recoverStuckThumbnailJobs();
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
@@ -264,6 +269,48 @@ app.use((err: any, req: any, res: any, next: any) => {
   res.status(status).json({ error: err?.message || 'Internal server error' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`[SLAG3D] Server running at http://0.0.0.0:${PORT}`);
 });
+
+// Graceful shutdown: stop accepting connections, let in-flight requests finish,
+// abort queue backoff sleeps, then close the SQLite connection.
+let shuttingDown = false;
+function gracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[SLAG3D] ${signal} received — shutting down gracefully...`);
+
+  requestQueueShutdown();
+
+  // Idle keep-alive connections (e.g. an open browser tab) would otherwise
+  // keep server.close() pending until the hard deadline fires.
+  server.closeIdleConnections();
+
+  server.close((err) => {
+    if (err) {
+      console.error('[SLAG3D] Error closing HTTP server:', err);
+    }
+    // Let in-flight render tasks finish (they abort their retries on shutdown)
+    // before closing the DB, so no job writes to a closed connection.
+    renderQueue.onIdle().then(() => {
+      try {
+        db.close();
+        console.log('[SLAG3D] Database connection closed');
+      } catch (err) {
+        console.error('[SLAG3D] Error closing database:', err);
+      }
+      // Queue work is already drained (onIdle resolved); exit promptly.
+      setTimeout(() => process.exit(0), 2000).unref();
+    });
+  });
+
+  // Hard deadline: if connections refuse to drain, force exit.
+  setTimeout(() => {
+    console.error('[SLAG3D] Graceful shutdown timed out — forcing exit');
+    process.exit(1);
+  }, 10000).unref();
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

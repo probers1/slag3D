@@ -44,6 +44,14 @@ const TOKEN_CONFIG = {
 
 
 /**
+ * Hash a refresh token before storing it. The raw token is never persisted,
+ * so a database leak does not expose usable credentials.
+ */
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+/**
  * Generate access token with user payload
  */
 function generateAccessToken(payload: { userId: string; username: string; role: string }): string {
@@ -62,14 +70,14 @@ function generateRefreshToken(userId: string): string {
   try {
     // Remove any existing tokens for this user and insert fresh rotated token
     db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').run(userId);
-    db.prepare('INSERT INTO auth_tokens (token, user_id) VALUES (?, ?)').run(token, userId);
+    db.prepare('INSERT INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(token), userId);
     console.log(`[AUTH] Refresh token issued and old tokens rotated for ${userId.substring(0, 6)}...`);
     return token;
   } catch (err) {
     console.error('[AUTH] Failed to store/rotate refresh token:', err);
     // Still attempt to store even if update fails - avoid lockout
     try {
-      db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(token, userId);
+      db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(token), userId);
     } catch (_e) {
       console.error('[AUTH] Final fallback for refresh token storage failed');
     }
@@ -106,7 +114,7 @@ router.post('/login', authLimiter, (req, res) => {
   req.session.userRole = user.role;
   
   try {
-    db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(refreshToken, user.id);
+    db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(refreshToken), user.id);
     console.log(`[AUTH] Access token issued for ${user.username} (expires in 1h), refresh token stored (7d lifetime, auto-rotated)`);
   } catch (err) {
     console.error('[AUTH] Failed to store refresh token:', err);
@@ -158,7 +166,7 @@ router.post('/refresh', authRefreshLimiter, (req, res) => {
     
     // Check if this user still has a valid refresh token in DB (rotation check)
     const storedRefresh = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(userId) as { token: string } | undefined;
-    if (!storedRefresh || storedRefresh.token !== refreshToken) {
+    if (!storedRefresh || storedRefresh.token !== hashToken(refreshToken)) {
       console.log(`[AUTH] Refresh token mismatch or missing for user ${userId}`);
       return res.status(401).json({ error: 'Refresh token not found or expired' });
     }
@@ -216,7 +224,7 @@ router.post('/logout', authLogoutLimiter, (req, res) => {
       db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').run(req.userId);
       console.log(`[AUTH] All refresh tokens invalidated for ${req.userId.substring(0, 6)}...`);
     } else if (token) {
-      db.prepare('DELETE FROM auth_tokens WHERE token = ?').run(token);
+      db.prepare('DELETE FROM auth_tokens WHERE token = ?').run(hashToken(token));
       console.log('Auth token successfully invalidated.');
     }
   } catch (e) {

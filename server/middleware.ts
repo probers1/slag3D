@@ -148,7 +148,7 @@ declare global {
       userId?: string;
       username?: string;
       role?: 'admin' | 'user';
-      tokenType?: 'session' | 'access' | 'refresh' | undefined;
+      tokenType?: 'session' | 'access' | undefined;
     }
   }
 }
@@ -202,33 +202,9 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
         }
       }
     } catch (_accessErr: any) {
-      // 2. Access token failed — try refresh token verification
-      try {
-        const decodedRefresh = jwt.verify(token, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
-
-        if (decodedRefresh && decodedRefresh.data) {
-          const [_, userId] = decodedRefresh.data.split(':');
-          if (userId) {
-            // Verify token matches stored token in auth_tokens table
-            const storedRefresh = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(userId) as { token: string } | undefined;
-            if (storedRefresh && storedRefresh.token === token) {
-              const refreshUser = db.prepare(
-                'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)'
-              ).get(userId) as { username: string; role: 'admin' | 'user' } | undefined;
-
-              if (refreshUser) {
-                req.userId = userId;
-                req.username = refreshUser.username;
-                req.role = refreshUser.role;
-                req.tokenType = 'refresh';
-                tokenResolved = true;
-              }
-            }
-          }
-        }
-      } catch (_refreshErr: any) {
-        // Neither access nor refresh token worked
-      }
+      // Refresh tokens are NOT accepted here: they only authenticate at
+      // POST /api/auth/refresh (see server/routes/auth.ts). Any other request
+      // presenting a refresh token is rejected.
     }
   }
 
@@ -282,9 +258,6 @@ export type AccessTokenPayload = {
   role?: string;
 } & jwt.JwtPayload;
 
-export type RefreshTokenPayload = {
-  data?: string; // Format: "{random}:{userId}"
-} & jwt.JwtPayload;
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.userId) {
     return res.status(401).json({ error: 'Authentication required' });
