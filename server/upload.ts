@@ -188,14 +188,16 @@ export async function processModelFiles(
   for (const file of uploadedFiles) {
     const ext = path.extname(file.originalname).toLowerCase();
 
-    if (ext === '.zip') {
-      // Extract ZIP archive using node-stream-zip
-      const extracted = await extractZipArchive(file.path, modelId, modelDir);
-      processedFiles.push(...extracted);
-    } else if (ext === '.7z') {
-      // Extract 7z archive using system 7z binary (p7zip) — mirrors the .zip extraction flow
-      const extracted = await extract7zArchive(file.path, modelId, modelDir);
-      processedFiles.push(...extracted);
+    if (isArchiveExtension(file.originalname)) {
+      if (ext === '.zip') {
+        // Extract ZIP archive using node-stream-zip
+        const extracted = await extractZipArchive(file.path, modelId, modelDir);
+        processedFiles.push(...extracted);
+      } else {
+        // Extract 7z archive using system 7z binary (p7zip) — mirrors the .zip extraction flow
+        const extracted = await extract7zArchive(file.path, modelId, modelDir);
+        processedFiles.push(...extracted);
+      }
     } else {
       // Direct 3D model / PDF file. The extension is re-validated here: the
       // payload is written into the browser-served uploads directory, so only
