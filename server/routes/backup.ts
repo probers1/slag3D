@@ -36,7 +36,8 @@ router.get('/', async (req, res) => {
     // This is safe to run on a live WAL-mode database
     db.prepare(`VACUUM INTO '${snapshotPath.replace(/'/g, "''")}'`).run();
   } catch (err: any) {
-    return res.status(500).json({ error: `Failed to create database snapshot: ${err?.message || err}` });
+    console.error('[BACKUP] Snapshot failed:', err);
+    return res.status(500).json({ error: 'Failed to create database snapshot' });
   }
 
   // Cleanup function for the snapshot file
@@ -104,8 +105,9 @@ router.get('/', async (req, res) => {
     await archive.finalize();
   } catch (err: any) {
     cleanupSnapshot();
+    console.error('[BACKUP] Backup creation failed:', err);
     if (!res.headersSent) {
-      res.status(500).json({ error: `Failed to create backup: ${err?.message || err}` });
+      res.status(500).json({ error: 'Failed to create backup' });
     }
   }
 });
@@ -380,8 +382,9 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
       warnings: warnings.length > 0 ? warnings : undefined,
     });
   } catch (err: any) {
+    console.error('[BACKUP] Restore failed:', err);
     if (!res.headersSent) {
-      res.status(500).json({ error: `Restore failed: ${err?.message || err}` });
+      res.status(500).json({ error: 'Restore failed' });
     }
   } finally {
     cleanup();

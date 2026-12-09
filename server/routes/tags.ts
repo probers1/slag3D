@@ -22,10 +22,13 @@ function sendTagError(res: any, err: unknown) {
 
   if (status === 500) {
     console.error('[TAGS] Unexpected error:', err);
+    // Never leak internal error details for server errors.
+    res.status(500).json({ error: 'Unexpected tag error' });
+    return;
   }
 
   res.status(status).json({
-    error: err instanceof Error ? err.message : 'Unexpected tag error',
+    error: err instanceof Error ? err.message : 'Tag request failed',
   });
 }
 

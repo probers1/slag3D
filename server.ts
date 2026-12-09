@@ -198,7 +198,9 @@ if (!isProduction) {
   });
 }
 
-// Global Express error handler - ensures JSON error responses instead of HTML stack traces
+// Global Express error handler - ensures JSON error responses instead of HTML stack traces.
+// Only 4xx client errors expose their message; 5xx responses are generic so
+// internal details (stack traces, SQL errors, file paths) are never leaked.
 app.use((err: any, req: any, res: any, next: any) => {
   console.error('[SLAG3D] Unhandled error:', err?.message || err);
   if (res.headersSent) {
@@ -216,7 +218,11 @@ app.use((err: any, req: any, res: any, next: any) => {
     status = 400;
   }
 
-  res.status(status).json({ error: err?.message || 'Internal server error' });
+  if (status >= 400 && status < 500) {
+    res.status(status).json({ error: err?.message || 'Bad request' });
+  } else {
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 const server = app.listen(PORT, '0.0.0.0', () => {
