@@ -24,7 +24,7 @@ const env = {
 
 async function main() {
   // Phase A: create a proper DB via the real initDatabase(), then insert a stuck job.
-  const seedScriptPath = path.join('/home/probers1/Dev/slag3D/tests', '_seed_runtime.ts');
+  const seedScriptPath = path.join(repoRoot, 'tests', '_seed_runtime.ts');
   fs.writeFileSync(seedScriptPath, [
     "import { initDatabase, db } from '../server/db.ts';",
     "async function main() {",
