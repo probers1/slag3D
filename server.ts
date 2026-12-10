@@ -15,6 +15,7 @@ import { UPLOADS_DIR, ensureUploadsDirs, migrateLegacyUploads } from './server/p
 // Import Middleware & Routers
 import { authResolverMiddleware, csrfProtection, SESSION_SECRET } from './server/middleware.ts';
 import { recoverStuckThumbnailJobs, requestQueueShutdown, renderQueue } from './lib/queue.ts';
+import { closeThumbnailBrowser } from './lib/thumbnail.ts';
 import authRouter from './server/routes/auth.ts';
 import backupRouter from './server/routes/backup.ts';
 import adminRouter from './server/routes/admin.ts';
@@ -63,9 +64,11 @@ const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 // /uploads all carry the same policy.
 //
 // Policy notes:
-// - script-src 'self' only: the production build emits external module scripts
-//   (verified: dist/index.html has no inline <script>). Dev mode needs
-//   'unsafe-eval' for Vite's HMR transform pipeline.
+// - script-src 'self' only in production: the build emits external module
+//   scripts (verified: dist/index.html has no inline <script>). Dev mode
+//   additionally needs 'unsafe-inline' because @vitejs/plugin-react injects
+//   the React Refresh preamble as an inline module script, and 'unsafe-eval'
+//   for Vite's transform pipeline.
 // - style-src allows 'unsafe-inline' because Tailwind/React emit inline style
 //   attributes; this is a lower-risk allowance than inline scripts.
 // - connect-src 'self' blob: data: covers apiFetch, Three.js XHR loads and
@@ -75,7 +78,7 @@ const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 // =============================================================================
 const cspDirectives = [
   "default-src 'self'",
-  process.env.NODE_ENV === 'production' ? "script-src 'self'" : "script-src 'self' 'unsafe-eval'",
+  process.env.NODE_ENV === 'production' ? "script-src 'self'" : "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -287,6 +290,9 @@ function gracefulShutdown(signal: string) {
     // Let in-flight render tasks finish (they abort their retries on shutdown)
     // before closing the DB, so no job writes to a closed connection.
     renderQueue.onIdle().then(() => {
+      // Drain done — close the shared Chromium before the DB so no render
+      // job can touch a closed connection.
+      closeThumbnailBrowser().catch(() => {});
       try {
         db.close();
         console.log('[SLAG3D] Database connection closed');

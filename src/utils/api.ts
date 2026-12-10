@@ -46,7 +46,8 @@ export function setStoredCsrfToken(token: string | null) {
 export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers || {});
 
-  // Attach auth token from localStorage if available (fallback for frames, iframe scenarios)
+  // Attach the in-memory auth token if available (fallback when the session
+  // cookie is absent or expired)
   const storedToken = getStoredToken();
   if (storedToken && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${storedToken}`);
