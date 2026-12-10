@@ -25,8 +25,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy dependency definitions
-COPY package*.json ./
+# Copy dependency definitions (including .npmrc so npm install inherits
+# legacy-peer-deps for the typescript-eslint peer mismatch)
+COPY package*.json .npmrc ./
 
 # Install all dependencies (including devDependencies required for vite build)
 RUN npm install
