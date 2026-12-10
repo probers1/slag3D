@@ -289,10 +289,11 @@ function gracefulShutdown(signal: string) {
     }
     // Let in-flight render tasks finish (they abort their retries on shutdown)
     // before closing the DB, so no job writes to a closed connection.
-    renderQueue.onIdle().then(() => {
+    renderQueue.onIdle().then(async () => {
       // Drain done — close the shared Chromium before the DB so no render
-      // job can touch a closed connection.
-      closeThumbnailBrowser().catch(() => {});
+      // job can touch a closed connection. Awaited so the Chromium child is
+      // gone before we exit (the 10s hard deadline still bounds this).
+      await closeThumbnailBrowser().catch(() => {});
       try {
         db.close();
         console.log('[SLAG3D] Database connection closed');

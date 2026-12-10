@@ -28,7 +28,7 @@ async function main() {
 
   let browser: Awaited<ReturnType<typeof puppeteer.launch>> | undefined;
   try {
-    const { renderModelThumbnail, closeThumbnailBrowser } = await import('../lib/thumbnail.ts');
+    const { renderModelThumbnail } = await import('../lib/thumbnail.ts');
 
     browser = await puppeteer.launch({
       headless: true,
@@ -90,7 +90,7 @@ async function main() {
     }
     // renderModelThumbnail now uses a shared Chromium instance; close it so
     // the test process can exit.
-    try { await closeThumbnailBrowser(); } catch {}
+    try { const { closeThumbnailBrowser } = await import('../lib/thumbnail.ts'); await closeThumbnailBrowser(); } catch {}
     if (previousUploadsDir === undefined) delete process.env.UPLOADS_DIR;
     else process.env.UPLOADS_DIR = previousUploadsDir;
     fs.rmSync(tmp, { recursive: true, force: true });

@@ -235,6 +235,11 @@ async function getSharedBrowser(): Promise<Awaited<ReturnType<typeof puppeteer.l
                 browserLaunchPromise = null;
             });
             return browser;
+        }).catch((err) => {
+            // A failed launch must not poison the cache: clear it so the next
+            // job can retry a fresh launch instead of awaiting a dead promise.
+            browserLaunchPromise = null;
+            throw err;
         });
     }
     return browserLaunchPromise;
@@ -299,8 +304,9 @@ async function renderPdfThumbnail(modelId: string, filePath: string): Promise<st
     const port = (server.address() as AddressInfo).port;
 
     const browser = await getSharedBrowser();
+    let page: import('puppeteer').Page | undefined;
     try {
-        const page = await browser.newPage();
+        page = await browser.newPage();
         page.on('pageerror', (err) => {
             console.warn(`[Thumbnail] PDF page error: ${err instanceof Error ? err.message : String(err)}`);
         });
@@ -336,6 +342,7 @@ async function renderPdfThumbnail(modelId: string, filePath: string): Promise<st
         fs.renameSync(outputPath + '.tmp', outputPath);
         return `/uploads/thumbnails/${modelId}.png`;
     } finally {
+        if (page) { try { await page.close(); } catch {} }
         await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 }
@@ -364,8 +371,9 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
         try {
             const browser = await getSharedBrowser();
 
+            let page: import('puppeteer').Page | undefined;
             try {
-                const page = await browser.newPage();
+                page = await browser.newPage();
                 page.on('pageerror', (err) => {
                     const message = err instanceof Error ? err.message : String(err);
                     console.warn(`[Thumbnail] Page error: ${message}`);
@@ -482,7 +490,9 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
                     fs.renameSync(outputPath + ".tmp", outputPath);
                     return publicPath;
                 }
-            } catch (e) { lastError = e; }
+            } catch (e) { lastError = e; } finally {
+                if (page) { try { await page.close(); } catch {} }
+            }
         } catch (e) { lastError = e as Error; if (!/(timeout|memory)/i.test((e as Error).message)) throw e; }
     }
 
