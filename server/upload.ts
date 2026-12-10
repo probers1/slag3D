@@ -5,7 +5,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from './db.ts';
-import { MODELS_DIR, TMP_UPLOADS_DIR, resolveUploadsPath } from './paths.ts';
+import { MODELS_DIR, TMP_UPLOADS_DIR, UPLOADS_DIR, resolveUploadsPath } from './paths.ts';
 import { enqueueThumbnailRender } from '../lib/queue.ts';
 import {
   UploadValidationError,
@@ -39,6 +39,30 @@ export {
 } from './lib/uploadSecurity.ts';
 
 const execAsync = promisify(exec);
+
+// Disk quota for uploads (item #14). Uploads are rejected with 507 when the
+// filesystem hosting UPLOADS_DIR has less free space than this, so a full
+// disk cannot corrupt the vault mid-write.
+const MIN_FREE_UPLOAD_BYTES = 512 * 1024 * 1024; // 512 MB
+
+/** Free bytes on the filesystem containing UPLOADS_DIR, or -1 if unknown. */
+function freeUploadSpaceBytes(): number {
+  try {
+    const stat = fs.statfsSync(UPLOADS_DIR);
+    return stat.bsize * stat.bfree;
+  } catch {
+    return -1;
+  }
+}
+
+/** Storage-quota rejection: carries 507 so the error handler answers correctly. */
+export class UploadQuotaError extends Error {
+  readonly status = 507;
+  constructor(message: string) {
+    super(message);
+    this.name = 'UploadQuotaError';
+  }
+}
 
 // Allowed upload extensions come from the single source of truth in
 // lib/uploadSecurity.ts: 3D models, PDF documents, and archive containers.
@@ -88,6 +112,13 @@ function validateFile(file: Express.Multer.File): { valid: boolean; error?: Erro
  */
 const uploadStorage = multer.diskStorage({
   destination: (req, file, cb) => {
+    // Reject uploads when the uploads filesystem is nearly full (507).
+    const free = freeUploadSpaceBytes();
+    if (free >= 0 && free < MIN_FREE_UPLOAD_BYTES) {
+      return cb(new UploadQuotaError(
+        `Server storage is nearly full (${Math.round(free / (1024 * 1024))} MB free). Free space is required before uploading.`
+      ), null as any);
+    }
     if (!fs.existsSync(TMP_UPLOADS_DIR)) {
       fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
     }
