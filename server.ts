@@ -258,8 +258,13 @@ app.use((err: any, req: any, res: any, next: any) => {
     status = 400;
   }
 
+  // 4xx errors expose their message (client errors); 5xx stay generic except
+  // for explicit user-facing statuses like 507 (upload disk quota), where the
+  // message explains why the upload was rejected.
   if (status >= 400 && status < 500) {
     res.status(status).json({ error: err?.message || 'Bad request' });
+  } else if (status === 507) {
+    res.status(507).json({ error: err?.message || 'Server storage is nearly full.' });
   } else {
     res.status(500).json({ error: 'Internal server error' });
   }
