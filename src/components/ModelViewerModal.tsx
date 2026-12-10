@@ -1290,7 +1290,7 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                       value={editTags}
                       onChange={setEditTags}
                       suggestions={availableTags}
-                      placeholder="Tags (comma separated)"
+                      placeholder="Select tags"
                     />
                     <div className="flex items-center justify-end gap-2 mt-1">
                       <button

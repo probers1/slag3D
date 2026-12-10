@@ -343,7 +343,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-300 mb-1">
-                  Tags (comma-separated)
+                  Tags
                 </label>
                 <TagInput value={tags} onChange={setTags} suggestions={availableTags} />
               </div>
