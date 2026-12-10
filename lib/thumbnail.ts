@@ -156,6 +156,47 @@ const PDFJS_WORKER_PATH = nodeRequire.resolve('pdfjs-dist/legacy/build/pdf.worke
  * through CDP) keeps memory bounded and gives the worker a normal same-origin
  * environment.
  */
+// Shared Chromium instance (item #10): one browser for all render jobs
+// instead of launching a fresh process per job/attempt. Lazy-launched on
+// first use; if it crashes or disconnects, the next job relaunches it.
+let sharedBrowser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+let browserLaunchPromise: Promise<Awaited<ReturnType<typeof puppeteer.launch>>> | null = null;
+
+async function getSharedBrowser(): Promise<Awaited<ReturnType<typeof puppeteer.launch>>> {
+    if (sharedBrowser && sharedBrowser.connected) return sharedBrowser;
+    if (!browserLaunchPromise) {
+        browserLaunchPromise = puppeteer.launch({
+            headless: true,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--no-first-run',
+                '--use-gl=angle',
+                '--use-angle=swiftshader',
+                '--enable-unsafe-swiftshader',
+                '--enable-webgl',
+                '--single-process',
+            ],
+        }).then((browser) => {
+            sharedBrowser = browser;
+            browser.on('disconnected', () => {
+                sharedBrowser = null;
+                browserLaunchPromise = null;
+            });
+            return browser;
+        });
+    }
+    return browserLaunchPromise;
+}
+
+/** Close the shared browser (called during graceful shutdown). */
+export async function closeThumbnailBrowser(): Promise<void> {
+    const browser = sharedBrowser;
+    sharedBrowser = null;
+    browserLaunchPromise = null;
+    if (browser) { try { await browser.close(); } catch {} }
+}
 async function renderPdfThumbnail(modelId: string, filePath: string): Promise<string> {
     const pdfBytes = fs.readFileSync(filePath);
     if (pdfBytes.length > 150 * 1024 * 1024) {
@@ -207,17 +248,8 @@ async function renderPdfThumbnail(modelId: string, filePath: string): Promise<st
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as AddressInfo).port;
 
-    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | undefined;
+    const browser = await getSharedBrowser();
     try {
-        browser = await puppeteer.launch({
-            headless: true,
-            args: [
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--no-first-run',
-            ],
-        });
         const page = await browser.newPage();
         page.on('pageerror', (err) => {
             console.warn(`[Thumbnail] PDF page error: ${err instanceof Error ? err.message : String(err)}`);
@@ -254,7 +286,6 @@ async function renderPdfThumbnail(modelId: string, filePath: string): Promise<st
         fs.renameSync(outputPath + '.tmp', outputPath);
         return `/uploads/thumbnails/${modelId}.png`;
     } finally {
-        if (browser) { try { await browser.close(); } catch {} }
         await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 }
@@ -281,19 +312,7 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
         if (cfg.attempt > 1) console.log(`[Thumbnail] Retry ${cfg.attempt}`);
 
         try {
-            const browser = await puppeteer.launch({
-                headless: true,
-                args: [
-                    "--no-sandbox",
-                    "--disable-setuid-sandbox",
-                    "--disable-dev-shm-usage",
-                    "--use-gl=angle",
-                    "--use-angle=swiftshader",
-                    "--enable-unsafe-swiftshader",
-                    "--enable-webgl",
-                    "--single-process",
-                ],
-            });
+            const browser = await getSharedBrowser();
 
             try {
                 const page = await browser.newPage();
@@ -413,7 +432,7 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
                     fs.renameSync(outputPath + ".tmp", outputPath);
                     return publicPath;
                 }
-            } catch (e) { lastError = e; } finally { try { await browser.close(); } catch {} }
+            } catch (e) { lastError = e; }
         } catch (e) { lastError = e as Error; if (!/(timeout|memory)/i.test((e as Error).message)) throw e; }
     }
 
