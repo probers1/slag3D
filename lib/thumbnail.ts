@@ -18,11 +18,23 @@ function getThreeBundle() {
 
 const DEFAULT_TIMEOUT = 60000;
 
+// Lazy-loaded occt-import-js (OpenCascade WASM) for STEP/STP tessellation.
+// The module is a factory: calling it resolves the initialized instance.
+let occtPromise: Promise<any> | null = null;
+function getOcct(): Promise<any> {
+  if (!occtPromise) {
+    const req = createRequire(import.meta.url);
+    const factory = req('occt-import-js');
+    occtPromise = factory();
+  }
+  return occtPromise!;
+}
+
 // Avoid building enormous HTML documents for very large models. Anything
 // larger falls back to the placeholder mesh instead of failing the render.
 const MAX_INLINE_MODEL_BYTES = 25 * 1024 * 1024;
 
-function buildModelScript(filePath: string): string {
+async function buildModelScript(filePath: string): Promise<string> {
   try {
     const ext = path.extname(filePath).toLowerCase();
     const stat = fs.statSync(filePath);
@@ -126,16 +138,54 @@ function buildModelScript(filePath: string): string {
       `;
     }
 
-    // STEP/STP files - placeholder (violet wireframe dodecahedron)
+    // STEP/STP files - tessellate with OpenCascade (occt-import-js) and build
+    // a solid mesh. Falls back to the violet dodecahedron placeholder when
+    // tessellation fails or the mesh is too large to inline.
     if (ext === '.step' || ext === '.stp') {
-      return `
-        const boxGeo = new THREE.DodecahedronGeometry(24, 0);
-        boxGeo.center();
-        model = new THREE.LineSegments(
-          new THREE.EdgesGeometry(boxGeo),
-          new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 }) // Violet for STEP
-        );
-      `;
+      try {
+        const occt = await getOcct();
+        const bytes = fs.readFileSync(filePath);
+        const result = occt.ReadStepFile(bytes, null);
+        if (!result.success || !result.meshes || result.meshes.length === 0) {
+          console.warn('[Thumbnail] STEP tessellation returned no meshes; using placeholder');
+          return "";
+        }
+
+        // Cap the inlined vertex count so huge CAD files don't bloat the page.
+        let totalVerts = 0;
+        for (const m of result.meshes) {
+          totalVerts += m.attributes?.position?.array?.length ?? 0;
+        }
+        if (totalVerts === 0 || totalVerts > 2_000_000) {
+          console.warn(`[Thumbnail] STEP mesh too large (${totalVerts} vertices); using placeholder`);
+          return "";
+        }
+
+        const meshesJson = JSON.stringify(result.meshes
+          .filter((m: any) => m.attributes?.position?.array?.length > 0)
+          .map((m: any) => ({
+            position: Array.from(m.attributes.position.array),
+            index: Array.from(m.index?.array ?? []),
+          })));
+
+        return `
+          const stepMeshes = ${meshesJson};
+          const group = new THREE.Group();
+          for (const m of stepMeshes) {
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(m.position, 3));
+            if (m.index.length > 0) geo.setIndex(m.index);
+            geo.computeVertexNormals();
+            group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+              color: 0x8b5cf6, roughness: 0.55, metalness: 0.1
+            })));
+          }
+          model = group;
+        `;
+      } catch (err: any) {
+        console.warn(`[Thumbnail] STEP tessellation failed: ${err?.message || err}; using placeholder`);
+        return "";
+      }
     }
   } catch (err: any) {
     console.warn(`[Thumbnail] Could not inline model geometry: ${err?.message || err}`);
@@ -302,7 +352,7 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
 
     if (!fs.existsSync(fullPath)) throw new Error(`File not found at ${fullPath}`);
 
-    const modelScript = buildModelScript(fullPath);
+    const modelScript = await buildModelScript(fullPath);
     const threeScript = getThreeBundle();
 
     let lastError: any;
