@@ -41,7 +41,14 @@ router.get('/', (req, res) => {
   const offset = (page - 1) * limit;
 
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
+  // Comma-separated tag names; multiple tags combine with OR semantics.
+  const tagNames =
+    typeof req.query.tag === 'string'
+      ? req.query.tag
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean)
+      : [];
   const filter = (req.query.filter as string) || 'all'; // 'all', 'mine', 'favorites'
   const collectionId =
     typeof req.query.collection_id === 'string' ? req.query.collection_id.trim() : '';
@@ -65,12 +72,13 @@ router.get('/', (req, res) => {
     params.push(collectionId);
   }
 
-  // Tag filter
-  if (tag) {
+  // Tag filter (OR across selected tags)
+  if (tagNames.length > 0) {
+    const placeholders = tagNames.map(() => '?').join(', ');
     joins.push(
-      'JOIN model_tags mt ON mt.model_id = m.id JOIN tags t ON t.id = mt.tag_id AND t.name = ? COLLATE NOCASE',
+      `JOIN model_tags mt ON mt.model_id = m.id JOIN tags t ON t.id = mt.tag_id AND t.name IN (${placeholders}) COLLATE NOCASE`,
     );
-    params.push(tag);
+    params.push(...tagNames);
   }
 
   // Text search in title, description or any attached file name (including PDFs)

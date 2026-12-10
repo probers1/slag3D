@@ -8,6 +8,7 @@ import {
   Upload,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Layers,
   Tag,
 } from 'lucide-react';
@@ -39,10 +40,12 @@ export default function App() {
     'all',
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(12);
+  const [tagDropdownOpen, setTagDropdownOpen] = useState(false);
+  const [tagQuery, setTagQuery] = useState('');
 
   // Data state
   const [models, setModels] = useState<ModelItem[]>([]);
@@ -122,10 +125,8 @@ export default function App() {
         const data = await res.json();
         const list: TagItem[] = data.tags || [];
         setTags(list);
-        setSelectedTag((current) =>
-          current && !list.some((tag) => tag.name.toLowerCase() === current.toLowerCase())
-            ? null
-            : current,
+        setSelectedTags((current) =>
+          current.filter((name) => list.some((tag) => tag.name.toLowerCase() === name.toLowerCase())),
         );
       } else if (res.status === 401) {
         // Session expired - re-check auth
@@ -149,7 +150,7 @@ export default function App() {
       });
 
       if (searchQuery.trim()) params.set('search', searchQuery.trim());
-      if (selectedTag) params.set('tag', selectedTag);
+      if (selectedTags.length > 0) params.set('tag', selectedTags.join(','));
       if (selectedCollectionId) params.set('collection_id', selectedCollectionId);
 
       const res = await apiFetch(`/api/models?${params.toString()}`);
@@ -171,7 +172,7 @@ export default function App() {
     currentUser,
     activeTab,
     searchQuery,
-    selectedTag,
+    selectedTags,
     selectedCollectionId,
     currentPage,
     itemsPerPage,
@@ -201,6 +202,25 @@ export default function App() {
     }, 10000); // Poll every 10 seconds for updated thumbnails
     return () => clearInterval(interval);
   }, [currentUser]);
+
+  // Close the tag dropdown when clicking outside of it
+  useEffect(() => {
+    if (!tagDropdownOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('[data-tag-dropdown]')) setTagDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [tagDropdownOpen]);
+
+  // Toggle a tag in the multi-select filter (OR semantics)
+  const toggleTagFilter = (name: string) => {
+    setSelectedTags((current) =>
+      current.includes(name) ? current.filter((entry) => entry !== name) : [...current, name],
+    );
+    setCurrentPage(1);
+  };
 
   // Tab change handler (all, mine, favorites, collections)
   const handleTabChange = (tab: 'all' | 'mine' | 'favorites' | 'collections' | 'tags') => {
@@ -364,7 +384,7 @@ export default function App() {
               await fetchModels();
             }}
             onSelectTag={(name) => {
-              setSelectedTag(name);
+              setSelectedTags([name]);
               handleTabChange('all');
             }}
           />
@@ -413,13 +433,14 @@ export default function App() {
                   </div>
                 )}
 
-                {selectedTag && (
+                {selectedTags.length > 0 && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-950/60 border border-blue-800/60 text-blue-300 rounded-lg text-xs">
                     <Tag className="w-3.5 h-3.5 text-blue-400" />
-                    <span>#{selectedTag}</span>
+                    <span>{selectedTags.map((name) => `#${name}`).join(', ')}</span>
                     <button
-                      onClick={() => setSelectedTag(null)}
+                      onClick={() => setSelectedTags([])}
                       className="ml-1 text-blue-400 hover:text-white"
+                      aria-label="Clear tag filter"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -446,43 +467,94 @@ export default function App() {
               </div>
             </div>
 
-            {/* Popular Tags strip */}
+            {/* Tag filter dropdown (multi-select, OR semantics) */}
             {activeTags.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-                <span className="text-neutral-500 text-[11px] font-medium shrink-0 flex items-center gap-1">
-                  <Tag className="w-3 h-3" /> Tags:
-                </span>
+              <div className="relative w-fit text-xs" data-tag-dropdown>
                 <button
-                  onClick={() => setSelectedTag(null)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-                    selectedTag === null
-                      ? 'bg-blue-600/30 text-blue-300 border border-blue-500/40'
-                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e26]'
+                  type="button"
+                  onClick={() => setTagDropdownOpen((prev) => !prev)}
+                  aria-haspopup="listbox"
+                  aria-expanded={tagDropdownOpen}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors ${
+                    selectedTags.length > 0
+                      ? 'bg-blue-600/20 border-blue-500/50 text-blue-200'
+                      : 'bg-[#1a1a22] border-[#282834] text-neutral-400 hover:text-white hover:bg-[#22222c]'
                   }`}
                 >
-                  All
+                  <Tag className="w-3.5 h-3.5" />
+                  <span className="font-medium">
+                    {selectedTags.length === 0 ? 'Filter by tag' : selectedTags.map((n) => `#${n}`).join(', ')}
+                  </span>
+                  {selectedTags.length > 0 && (
+                    <span className="font-mono text-[10px] text-blue-300">{selectedTags.length}</span>
+                  )}
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${tagDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
-                {activeTags.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => {
-                      setSelectedTag(selectedTag === t.name ? null : t.name);
-                      setCurrentPage(1);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs transition-colors shrink-0 flex items-center gap-1.5 ${
-                      selectedTag === t.name
-                        ? 'bg-blue-600 text-white font-medium shadow-sm'
-                        : 'bg-[#1a1a22] text-neutral-400 hover:text-white hover:bg-[#22222c] border border-[#282834]'
-                    }`}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: t.color || '#60a5fa' }}
-                    />
-                    <span>#{t.name}</span>
-                    <span className="text-[10px] text-neutral-500 font-mono">({t.count})</span>
-                  </button>
-                ))}
+
+                {tagDropdownOpen && (
+                  <div className="absolute z-50 mt-1 w-64 rounded-lg border border-[#343444] bg-[#16161c] shadow-xl shadow-black/40 overflow-hidden">
+                    <div className="flex items-center gap-2 border-b border-[#2a2a35] px-3 py-2">
+                      <Search className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                      <input
+                        value={tagQuery}
+                        onChange={(e) => setTagQuery(e.target.value)}
+                        placeholder="Search tags..."
+                        autoFocus
+                        className="flex-1 bg-transparent text-xs text-white placeholder-neutral-600 focus:outline-none"
+                      />
+                    </div>
+                    <div className="max-h-56 overflow-y-auto divide-y divide-[#22222c]" role="listbox" aria-multiselectable="true">
+                      {activeTags
+                        .filter((t) => {
+                          const needle = tagQuery.trim().toLowerCase();
+                          return !needle || t.name.toLowerCase().includes(needle);
+                        })
+                        .map((t) => {
+                          const active = selectedTags.includes(t.name);
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => toggleTagFilter(t.name)}
+                              className={`flex w-full items-center gap-2 px-3 py-2 text-left transition-colors ${
+                                active ? 'bg-blue-600/10 text-blue-200' : 'text-neutral-300 hover:bg-white/[0.03]'
+                              }`}
+                            >
+                              <span
+                                className={`w-3.5 h-3.5 rounded border shrink-0 flex items-center justify-center ${
+                                  active ? 'bg-blue-600 border-blue-500' : 'border-[#3a3a48]'
+                                }`}
+                              >
+                                {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                              </span>
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: t.color || '#60a5fa' }}
+                              />
+                              <span className="min-w-0 flex-1 truncate">#{t.name}</span>
+                              <span className="text-[10px] text-neutral-500 font-mono">({t.count})</span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                    {selectedTags.length > 0 && (
+                      <div className="border-t border-[#2a2a35] px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTags([]);
+                            setCurrentPage(1);
+                          }}
+                          className="text-[11px] text-neutral-400 hover:text-white"
+                        >
+                          Clear selection
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -527,7 +599,7 @@ export default function App() {
                     </div>
                     <h3 className="text-base font-bold text-white mb-1">No 3D Models Found</h3>
                     <p className="text-xs text-neutral-400 max-w-sm mb-4">
-                      {searchQuery || selectedTag || selectedCollectionId
+                      {searchQuery || selectedTags.length > 0 || selectedCollectionId
                         ? 'No assets matched your search filters. Try clearing your filters.'
                         : 'Your vault is currently empty. Upload your first .STL, .3MF, or .OBJ asset!'}
                     </p>
