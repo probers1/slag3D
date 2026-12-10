@@ -16,9 +16,7 @@ const router = Router();
 
 function sendTagError(res: any, err: unknown) {
   const status =
-    err instanceof TagValidationError ? 400 :
-    err instanceof TagConflictError ? 409 :
-    500;
+    err instanceof TagValidationError ? 400 : err instanceof TagConflictError ? 409 : 500;
 
   if (status === 500) {
     console.error('[TAGS] Unexpected error:', err);

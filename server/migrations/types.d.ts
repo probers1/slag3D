@@ -16,7 +16,7 @@ export type MigrationFunction = (db: Database) => {
 };
 
 export interface SchemaVersion {
-  id: number;          // Always 1 for single version tracking
-  version: number;     // Current schema version
-  applied_at: string;  // ISO timestamp when migration was applied
+  id: number; // Always 1 for single version tracking
+  version: number; // Current schema version
+  applied_at: string; // ISO timestamp when migration was applied
 }

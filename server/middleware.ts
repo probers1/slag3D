@@ -40,8 +40,11 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
   const xAuthToken = req.headers['x-auth-token'];
   const isUploadsPath = req.path.startsWith('/uploads');
   const queryToken = isUploadsPath
-    ? (typeof req.query?.token === 'string' ? req.query.token
-        : typeof req.query?.auth === 'string' ? req.query.auth : undefined)
+    ? typeof req.query?.token === 'string'
+      ? req.query.token
+      : typeof req.query?.auth === 'string'
+        ? req.query.auth
+        : undefined
     : undefined;
 
   let token: string | undefined;
@@ -62,9 +65,11 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
 
       if (decoded && decoded.userId) {
         // Verify user exists and is not soft-deleted
-        const userRow = db.prepare(
-          'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)'
-        ).get(decoded.userId) as { username: string; role: 'admin' | 'user' } | undefined;
+        const userRow = db
+          .prepare(
+            'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+          )
+          .get(decoded.userId) as { username: string; role: 'admin' | 'user' } | undefined;
 
         if (userRow) {
           req.userId = decoded.userId as string;
@@ -88,9 +93,11 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
     const sessionUserId = req.session?.userId;
     if (sessionUserId) {
       try {
-        const user = db.prepare(
-          'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)'
-        ).get(sessionUserId) as { username: string; role: 'admin' | 'user' } | undefined;
+        const user = db
+          .prepare(
+            'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+          )
+          .get(sessionUserId) as { username: string; role: 'admin' | 'user' } | undefined;
 
         if (user) {
           req.userId = sessionUserId;
@@ -99,7 +106,9 @@ export function authResolverMiddleware(req: Request, res: Response, next: NextFu
           req.tokenType = 'session';
         } else {
           // User was deleted or does not exist: revoke session
-          console.warn(`[AUTH] Session user ${sessionUserId} not found or deleted — revoking session`);
+          console.warn(
+            `[AUTH] Session user ${sessionUserId} not found or deleted — revoking session`,
+          );
           req.userId = undefined;
           if (req.session && req.session.destroy) {
             req.session.destroy(() => {});
@@ -153,7 +162,13 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // Paths that bypass CSRF validation (token issued/used via Bearer header or public endpoints)
 // `/api/tags` is intentionally NOT exempt: GET is safe and passes the isSafe
 // check below, while tag mutations must still satisfy double-submit CSRF.
-const CSRF_EXEMPT_PREFIXES = ['/api/auth/login', '/api/auth/refresh', '/api/auth/csrf-token', '/api/auth/logout', '/api/health'];
+const CSRF_EXEMPT_PREFIXES = [
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/auth/csrf-token',
+  '/api/auth/logout',
+  '/api/health',
+];
 
 /**
  * CSRF double-submit protection for unsafe /api methods.
@@ -162,9 +177,7 @@ const CSRF_EXEMPT_PREFIXES = ['/api/auth/login', '/api/auth/refresh', '/api/auth
 export function csrfProtection(req: Request, res: Response, next: NextFunction) {
   const method = (req.method || 'GET').toUpperCase();
   const isSafe = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
-  const isExempt = CSRF_EXEMPT_PREFIXES.some(
-    (p) => req.path === p || req.path.startsWith(`${p}/`)
-  );
+  const isExempt = CSRF_EXEMPT_PREFIXES.some((p) => req.path === p || req.path.startsWith(`${p}/`));
 
   if (isSafe) return next();
   if (!req.path.startsWith('/api')) return next();

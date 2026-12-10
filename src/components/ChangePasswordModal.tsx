@@ -25,7 +25,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
     }
 
     if (newPassword.length < 12 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      setError('New password must be at least 12 characters long and include one uppercase letter and one number');
+      setError(
+        'New password must be at least 12 characters long and include one uppercase letter and one number',
+      );
       return;
     }
 
@@ -60,7 +62,10 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
               <Lock className="w-5 h-5 text-blue-400" />
               <h2 className="text-base font-bold text-white">Change Account Password</h2>
             </div>
-            <button onClick={onClose} className="p-1.5 text-neutral-400 hover:text-white rounded-lg">
+            <button
+              onClick={onClose}
+              className="p-1.5 text-neutral-400 hover:text-white rounded-lg"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -80,7 +85,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Current Password</label>
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                  Current Password
+                </label>
                 <input
                   type="password"
                   autoComplete="current-password"
@@ -93,7 +100,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">New Password (min 12 chars, 1 uppercase, 1 number)</label>
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                  New Password (min 12 chars, 1 uppercase, 1 number)
+                </label>
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -106,7 +115,9 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ onClos
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-neutral-300 mb-1">Confirm New Password</label>
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
+                  Confirm New Password
+                </label>
                 <input
                   type="password"
                   autoComplete="new-password"

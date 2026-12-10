@@ -63,7 +63,7 @@ export function validateSecret(secretName: string, envValue: string | undefined)
   // Enforce minimum length for entropy margin
   if (envValue.length < MIN_SECRET_LENGTH) {
     throw new Error(
-      `${secretName} must be at least ${MIN_SECRET_LENGTH} characters long to provide adequate entropy margin.`
+      `${secretName} must be at least ${MIN_SECRET_LENGTH} characters long to provide adequate entropy margin.`,
     );
   }
 
@@ -71,9 +71,13 @@ export function validateSecret(secretName: string, envValue: string | undefined)
   // not block startup; the secret is accepted and logged for audit.
   const entropyBits = calculateEntropy(envValue);
   if (entropyBits < MIN_ENTROPY_BITS) {
-    console.warn(`[SLAG3D WARNING] ${secretName} has low estimated entropy (${entropyBits.toFixed(1)} bits). Consider using a longer secret.`);
+    console.warn(
+      `[SLAG3D WARNING] ${secretName} has low estimated entropy (${entropyBits.toFixed(1)} bits). Consider using a longer secret.`,
+    );
   } else {
-    console.log(`[SLAG3D] ${secretName} entropy check passed: ${Math.round(entropyBits).toFixed(1)} bits`);
+    console.log(
+      `[SLAG3D] ${secretName} entropy check passed: ${Math.round(entropyBits).toFixed(1)} bits`,
+    );
   }
 
   return envValue;
@@ -91,7 +95,9 @@ export function validateAllSecrets(): void {
       console.error(`[SLAG3D CRITICAL ERROR] Application cannot start without a valid ${name}.`);
       console.error(`Error: ${(err as Error).message}`);
       console.error('');
-      console.error('To fix, set an environment variable with a securely-generated random string (min 32 chars):');
+      console.error(
+        'To fix, set an environment variable with a securely-generated random string (min 32 chars):',
+      );
       console.error(`  ${name}=$(openssl rand -base64 52)`);
       process.exit(1);
     }

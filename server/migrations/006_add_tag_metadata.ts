@@ -12,7 +12,7 @@ function addColumnIfMissing(
   db: Database.Database,
   table: string,
   column: string,
-  definition: string
+  definition: string,
 ): void {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
   if (columns.some((c) => c.name === column)) return;
@@ -24,18 +24,8 @@ function addColumnIfMissing(
  * Idempotently ensure tag metadata columns and the reverse lookup index exist.
  */
 export function ensureTagMetadata(db: Database.Database): void {
-  addColumnIfMissing(
-    db,
-    'tags',
-    'color',
-    `TEXT NOT NULL DEFAULT '#60a5fa'`
-  );
-  addColumnIfMissing(
-    db,
-    'tags',
-    'description',
-    `TEXT NOT NULL DEFAULT ''`
-  );
+  addColumnIfMissing(db, 'tags', 'color', `TEXT NOT NULL DEFAULT '#60a5fa'`);
+  addColumnIfMissing(db, 'tags', 'description', `TEXT NOT NULL DEFAULT ''`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_model_tags_tag_id ON model_tags(tag_id)`);
 }
 

@@ -7,7 +7,7 @@ services:
     container_name: slag3d_vault
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - '3000:3000'
     environment:
       - PORT=3000
       - NODE_ENV=production
@@ -24,7 +24,7 @@ services:
       # Persistent uploaded 3D assets and 512x512 rendered thumbnails
       - slag3d_uploads:/uploads
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/health']
       interval: 30s
       timeout: 10s
       retries: 3

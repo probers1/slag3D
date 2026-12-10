@@ -21,10 +21,13 @@ export const ModelCard: React.FC<ModelCardProps> = ({
   onRetryThumbnail,
   onThumbnailUpdated,
 }) => {
-  const isDocument = model.item_type === 'document' || (model.primary_file ? isPdfFile(model.primary_file) : false);
+  const isDocument =
+    model.item_type === 'document' || (model.primary_file ? isPdfFile(model.primary_file) : false);
   const primaryExt = model.primary_file
     ? model.primary_file.original_name.split('.').pop()?.toUpperCase()
-    : isDocument ? 'PDF' : '3D';
+    : isDocument
+      ? 'PDF'
+      : '3D';
 
   // PDF thumbnails are rendered on page 1 by the server; the WebGL fallback
   // only applies to 3D models.
@@ -61,8 +64,12 @@ export const ModelCard: React.FC<ModelCardProps> = ({
             <RefreshCw className="w-8 h-8 text-blue-400 animate-spin mb-2.5 opacity-80" />
             <span className="text-xs font-medium text-neutral-300">
               {isDocument
-                ? (model.thumbnail_status === 'processing' ? 'Rendering first page...' : 'Queued in render queue...')
-                : (model.thumbnail_status === 'processing' ? 'Rendering 512px view...' : 'Queued in render queue...')}
+                ? model.thumbnail_status === 'processing'
+                  ? 'Rendering first page...'
+                  : 'Queued in render queue...'
+                : model.thumbnail_status === 'processing'
+                  ? 'Rendering 512px view...'
+                  : 'Queued in render queue...'}
             </span>
             <span className="text-[10px] text-neutral-500 mt-1">Headless Chromium worker</span>
           </div>
@@ -122,9 +129,8 @@ export const ModelCard: React.FC<ModelCardProps> = ({
           <div className="flex flex-wrap gap-1 mt-auto">
             {model.tags.slice(0, 3).map((name) => {
               const color =
-                availableTags.find(
-                  (tag) => tag.name.toLowerCase() === name.toLowerCase()
-                )?.color || '#60a5fa';
+                availableTags.find((tag) => tag.name.toLowerCase() === name.toLowerCase())?.color ||
+                '#60a5fa';
               return (
                 <span
                   key={name}

@@ -6,14 +6,14 @@ Versioned schema management for safe SQLite upgrades across dev, Docker, and LXC
 
 ## Latest Registered Migration: 6
 
-| Version | Description | Schema effect |
-|---------|-------------|---------------|
-| v1 | Initial schema | users, models, files, tags, model_tags, favorites, collections, collection_models, auth_tokens (9 tables) |
-| v2 | Metadata enhancement | Idempotently ensures width/height on models and files and created_at/updated_at on files/collections (mostly a no-op on fresh v1 databases) |
-| v3 | Abandoned, never registered | `003_add_soft_delete_flag.ts` remains on disk but is not imported by the runner |
-| v4 | Soft delete for users | `is_deleted`, `deleted_at` on users |
-| v5 | PDF document support | `item_type` on models (`model` / `document`) |
-| v6 | Tag management | `color`, `description` on tags; `idx_model_tags_tag_id` index |
+| Version | Description                 | Schema effect                                                                                                                               |
+| ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1      | Initial schema              | users, models, files, tags, model_tags, favorites, collections, collection_models, auth_tokens (9 tables)                                   |
+| v2      | Metadata enhancement        | Idempotently ensures width/height on models and files and created_at/updated_at on files/collections (mostly a no-op on fresh v1 databases) |
+| v3      | Abandoned, never registered | `003_add_soft_delete_flag.ts` remains on disk but is not imported by the runner                                                             |
+| v4      | Soft delete for users       | `is_deleted`, `deleted_at` on users                                                                                                         |
+| v5      | PDF document support        | `item_type` on models (`model` / `document`)                                                                                                |
+| v6      | Tag management              | `color`, `description` on tags; `idx_model_tags_tag_id` index                                                                               |
 
 The effective version is stored in the DB's single `schema_versions` row. There is no authoritative
 `SCHEMA_VERSION` constant in `server/db.ts`; the declaration in `server/types.d.ts` is stale (2) and
@@ -120,14 +120,15 @@ build.
 
 ## Schema Versions History
 
-| Version | Description | Date |
-|---------|-------------|------|
-| v1 | Base tables (users, models, files, etc.) | Initial |
-| v2 | Metadata columns on models/files | 2026 |
-| v3 | Abandoned, never registered (legacy file remains) | — |
-| v4 | Soft delete flag for users | Oct 2026 |
-| v5 | `item_type` on models for PDF documents | Nov 2026 |
-| v6 | Tag colors, notes, and reverse-lookup index | Nov 2026 |
+| Version | Description                                       | Date     |
+| ------- | ------------------------------------------------- | -------- |
+| v1      | Base tables (users, models, files, etc.)          | Initial  |
+| v2      | Metadata columns on models/files                  | 2026     |
+| v3      | Abandoned, never registered (legacy file remains) | —        |
+| v4      | Soft delete flag for users                        | Oct 2026 |
+| v5      | `item_type` on models for PDF documents           | Nov 2026 |
+| v6      | Tag colors, notes, and reverse-lookup index       | Nov 2026 |
 
 ---
+
 **Last Updated**: Nov 2026 — Version 6 active

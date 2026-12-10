@@ -18,8 +18,9 @@ type MigrationFunc = (db: Database.Database) => { version: number; timestamp: st
 function getCurrentVersion(db: Database.Database): number {
   try {
     if (!hasSchemaTable(db)) return 0;
-    const row = db.prepare(`SELECT version FROM schema_versions WHERE id = 1`)
-      .get() as { version: number } | null;
+    const row = db.prepare(`SELECT version FROM schema_versions WHERE id = 1`).get() as {
+      version: number;
+    } | null;
     return row?.version || 0;
   } catch (error) {
     return 0;
@@ -31,7 +32,9 @@ function getCurrentVersion(db: Database.Database): number {
  */
 function hasSchemaTable(db: Database.Database): boolean {
   try {
-    const rows = db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='schema_versions'`).all();
+    const rows = db
+      .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='schema_versions'`)
+      .all();
     return rows.length > 0;
   } catch (error) {
     console.error('[MIGRATIONS] Error checking schema_versions table:', error);
@@ -55,7 +58,11 @@ function ensureMigrationTable(db: Database.Database): void {
 /**
  * Run all pending migrations
  */
-export function runMigrations(db: Database.Database): { applied: number[]; skipped: number[]; errors: Record<number, Error> } {
+export function runMigrations(db: Database.Database): {
+  applied: number[];
+  skipped: number[];
+  errors: Record<number, Error>;
+} {
   let applied: number[] = [];
   const skipped: number[] = [];
   const errors: Record<number, Error> = {};
@@ -84,7 +91,9 @@ export function runMigrations(db: Database.Database): { applied: number[]; skipp
     // Check if already applied (current database schema version >= this migration version)
     const currentVer = getCurrentVersion(db);
     if (currentVer >= version) {
-      console.log(`[MIGRATIONS] Skipping migration v${version} (already applied, current version: ${currentVer})`);
+      console.log(
+        `[MIGRATIONS] Skipping migration v${version} (already applied, current version: ${currentVer})`,
+      );
       skipped.push(version);
       continue;
     }

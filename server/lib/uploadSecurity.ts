@@ -21,7 +21,17 @@ import { v4 as uuidv4 } from 'uuid';
 /**
  * Extensions that may be written into the uploads directory.
  */
-export const MODEL_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'];
+export const MODEL_EXTENSIONS = [
+  '.stl',
+  '.3mf',
+  '.obj',
+  '.scad',
+  '.gcode',
+  '.gco',
+  '.g',
+  '.step',
+  '.stp',
+];
 export const DOCUMENT_EXTENSIONS = ['.pdf'];
 export const UPLOADABLE_EXTENSIONS = [...MODEL_EXTENSIONS, ...DOCUMENT_EXTENSIONS];
 
@@ -127,7 +137,7 @@ export function mimeTypeForExtension(ext: string): string {
 export async function extractZipArchive(
   zipPath: string,
   modelId: string,
-  modelDir: string
+  modelDir: string,
 ): Promise<ExtractedFileInfo[]> {
   const extracted: ExtractedFileInfo[] = [];
 
@@ -146,7 +156,9 @@ export async function extractZipArchive(
       // Security: only inert 3D model payloads and PDF documents may be written to disk.
       const entryExt = uploadableExtensionOf(baseName);
       if (!entryExt) {
-        console.warn(`[UPLOAD SECURITY] Skipping archive entry with unsupported type: ${entry.name}`);
+        console.warn(
+          `[UPLOAD SECURITY] Skipping archive entry with unsupported type: ${entry.name}`,
+        );
         continue;
       }
 
@@ -169,7 +181,9 @@ export async function extractZipArchive(
     await zip.close();
   } finally {
     // Clean up temporary uploaded zip
-    try { fs.unlinkSync(zipPath); } catch {}
+    try {
+      fs.unlinkSync(zipPath);
+    } catch {}
   }
 
   return extracted;

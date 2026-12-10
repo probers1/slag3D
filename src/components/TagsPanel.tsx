@@ -12,8 +12,14 @@ interface TagsPanelProps {
 }
 
 const PALETTE = [
-  '#60a5fa', '#34d399', '#fbbf24', '#f472b6',
-  '#a78bfa', '#fb7185', '#22d3ee', '#a3e635',
+  '#60a5fa',
+  '#34d399',
+  '#fbbf24',
+  '#f472b6',
+  '#a78bfa',
+  '#fb7185',
+  '#22d3ee',
+  '#a3e635',
 ];
 
 const DEFAULT_COLOR = PALETTE[0];
@@ -49,7 +55,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
     const needle = query.trim().toLowerCase();
     if (!needle) return tags;
     return tags.filter(
-      (tag) => tag.name.includes(needle) || tag.description?.toLowerCase().includes(needle)
+      (tag) => tag.name.includes(needle) || tag.description?.toLowerCase().includes(needle),
     );
   }, [tags, query]);
 
@@ -172,8 +178,8 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
               Tag Registry
             </h1>
             <p className="mt-1 text-xs text-neutral-400 max-w-xl leading-relaxed">
-              One shared vocabulary for models and documents. Color and notes are global;
-              assignment stays under the control of each item's owner.
+              One shared vocabulary for models and documents. Color and notes are global; assignment
+              stays under the control of each item's owner.
             </p>
           </div>
           <div className="flex gap-5 font-mono text-[11px] text-neutral-500 shrink-0">
@@ -246,9 +252,7 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
                               className="w-full bg-[#121216] border border-[#353545] rounded-md px-2.5 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
                               aria-label="Tag name"
                             />
-                            {renderSwatches(draft.color, (color) =>
-                              setDraft({ ...draft, color })
-                            )}
+                            {renderSwatches(draft.color, (color) => setDraft({ ...draft, color }))}
                             <input
                               value={draft.description}
                               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
@@ -374,7 +378,10 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="new-tag-name" className="text-[10px] uppercase tracking-wider text-neutral-500">
+              <label
+                htmlFor="new-tag-name"
+                className="text-[10px] uppercase tracking-wider text-neutral-500"
+              >
                 Name
               </label>
               <input
@@ -394,7 +401,10 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="new-tag-description" className="text-[10px] uppercase tracking-wider text-neutral-500">
+              <label
+                htmlFor="new-tag-description"
+                className="text-[10px] uppercase tracking-wider text-neutral-500"
+              >
                 Note
               </label>
               <textarea
@@ -419,7 +429,8 @@ export const TagsPanel: React.FC<TagsPanelProps> = ({
 
             {!isAdmin && (
               <p className="text-[10px] text-neutral-600 leading-relaxed">
-                You can create and assign tags. Renaming, recoloring and deletion are reserved for admins.
+                You can create and assign tags. Renaming, recoloring and deletion are reserved for
+                admins.
               </p>
             )}
           </form>

@@ -14,6 +14,7 @@ SESSION_SECRET=<min 32 chars, required>
 ```
 
 **Generate three separate values:**
+
 ```bash
 openssl rand -base64 52   # use as JWT_SECRET
 openssl rand -base64 52   # use as REFRESH_TOKEN_SECRET
@@ -56,12 +57,14 @@ openssl rand -base64 52   # use as SESSION_SECRET
 ## Implemented Security Controls
 
 ### 1. Secret Enforcement ✅
+
 - All three secrets are required with a 32-character minimum.
 - Placeholder/example values are rejected; Docker additionally rejects common weak substrings and
   values with too little character variety.
 - Low estimated entropy produces a warning, not a startup failure.
 
 ### 2. CSRF Protection ✅
+
 - Double-submit pattern: the `x-csrf-token` header must match the `slag3d_csrf_token` cookie.
 - The token is returned in login/refresh responses and set in a cookie; retrieve it with
   `GET /api/auth/csrf-token`.
@@ -70,6 +73,7 @@ openssl rand -base64 52   # use as SESSION_SECRET
   protected; only the safe GET is public.
 
 ### 3. Token Rotation ✅
+
 - Refresh tokens are replaced on every refresh; logout deletes all refresh tokens for the user.
 - API password change, admin password reset, and user soft-delete also delete `auth_tokens`.
 - `npm run set-admin` changes the password hash directly and does **not** delete tokens or sessions.
@@ -78,16 +82,19 @@ openssl rand -base64 52   # use as SESSION_SECRET
   TTL/sweeper.
 
 ### 4. Rate Limiting ✅
+
 - General API (admin, collections, models, tags): 200 requests/minute per IP.
 - Uploads (`POST /api/models`, `POST /api/models/:id/files`): 30 requests/hour per IP.
 - Login: 10 per 15 minutes; refresh: 10/hour; logout: 20/hour. `/api/health` is unthrottled.
 
 ### 5. Session & Token Invalidation ✅
+
 - Logout destroys the session and deletes stored refresh tokens.
 - Password change/reset deletes refresh tokens only; already-issued access JWTs and existing session
   rows remain valid until their own expiry or a corresponding secret rotation.
 
 ### 6. Tag Permissions ✅
+
 - `GET /api/tags` and `GET /api/tags/:id` are public.
 - Any logged-in user can `POST /api/tags` to create/reuse a global tag and can attach tags to items
   they own; names are normalized and deduplicated case-insensitively.
@@ -110,6 +117,7 @@ node startup-validation.js
 Do not grep `.env` for "SECRET": every valid key contains that word, so the check proves nothing.
 
 ### Runtime Verification
+
 - Startup log shows `[SLAG3D SECURITY] Security validation passed - JWT_SECRET, REFRESH_TOKEN_SECRET & SESSION_SECRET properly configured`.
 - No `[SLAG3D CRITICAL ERROR]` or `[SLAG3D SECURITY ERROR]` messages.
 - API endpoints respond correctly with valid tokens.
@@ -117,12 +125,14 @@ Do not grep `.env` for "SECRET": every valid key contains that word, so the chec
 ## Secrets Management Best Practices
 
 ### DO ✅
+
 - Keep secrets in `.env` (never committed). Compose injects them as environment variables from that
   file; the application reads only `process.env`.
 - Rotate secrets every 90 days and generate new values before deployment rotation.
 - Terminate TLS at a reverse proxy and enforce HTTPS/HSTS there.
 
 ### DON'T ❌
+
 - Commit `.env` files, hardcode secrets, share them unencrypted, or reuse them across services.
 - Assume the Docker Swarm secrets example is wired in: it is illustrative only, and the app still
   reads all secrets from environment variables.
@@ -142,6 +152,7 @@ systemctl restart slag3D.service       # LXC
 `npm restart` is **not** defined in this repo and does not stop a running server.
 
 Effects of rotation:
+
 - `SESSION_SECRET` change invalidates existing session cookies.
 - `JWT_SECRET` change invalidates access JWTs.
 - `REFRESH_TOKEN_SECRET` change invalidates stored refresh tokens.
@@ -170,12 +181,13 @@ Add global security headers and HSTS at the reverse proxy.
 
 ## Monitoring Recommendations
 
-| Metric | Threshold | Action |
-|--------|-----------|--------|
-| Failed logins | App blocks at 10 attempts/15 min/IP | Alert on sustained failures |
-| Session creation rate | Spike >200%/hour | Investigate anomalous user activity |
-| Token validation errors | Elevated rate | Check clock sync, possible replay attacks |
-| CSRF token failures | Any non-zero | Potential attack attempt |
+| Metric                  | Threshold                           | Action                                    |
+| ----------------------- | ----------------------------------- | ----------------------------------------- |
+| Failed logins           | App blocks at 10 attempts/15 min/IP | Alert on sustained failures               |
+| Session creation rate   | Spike >200%/hour                    | Investigate anomalous user activity       |
+| Token validation errors | Elevated rate                       | Check clock sync, possible replay attacks |
+| CSRF token failures     | Any non-zero                        | Potential attack attempt                  |
 
 ---
+
 **Last Updated**: Nov 2026 — controls described here reflect the current implementation; re-verify after upgrades.

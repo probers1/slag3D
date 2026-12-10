@@ -90,15 +90,19 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
       setVersion((v) => v + 1);
     };
 
-    load().catch((err: any) => {
-      if (!cancelled) setError(err?.message || 'Failed to open this PDF');
-    }).finally(() => {
-      if (!cancelled) setLoading(false);
-    });
+    load()
+      .catch((err: any) => {
+        if (!cancelled) setError(err?.message || 'Failed to open this PDF');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
       cancelled = true;
-      try { renderTaskRef.current?.cancel(); } catch {}
+      try {
+        renderTaskRef.current?.cancel();
+      } catch {}
       docRef.current?.destroy();
       docRef.current = null;
     };
@@ -111,12 +115,15 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     const update = () => {
       const doc = docRef.current;
       if (!doc) return;
-      doc.getPage(pageNumber).then((page: any) => {
-        const base = page.getViewport({ scale: 1, rotation });
-        const availableWidth = Math.max(200, stage.clientWidth - 32);
-        const availableHeight = Math.max(300, stage.clientHeight - 24);
-        setFitScale(Math.min(availableWidth / base.width, availableHeight / base.height));
-      }).catch(() => {});
+      doc
+        .getPage(pageNumber)
+        .then((page: any) => {
+          const base = page.getViewport({ scale: 1, rotation });
+          const availableWidth = Math.max(200, stage.clientWidth - 32);
+          const availableHeight = Math.max(300, stage.clientHeight - 24);
+          setFitScale(Math.min(availableWidth / base.width, availableHeight / base.height));
+        })
+        .catch(() => {});
     };
     update();
     const observer = new ResizeObserver(update);
@@ -134,7 +141,9 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     let cancelled = false;
     const render = async () => {
       try {
-        try { renderTaskRef.current?.cancel(); } catch {}
+        try {
+          renderTaskRef.current?.cancel();
+        } catch {}
         const page = await doc.getPage(pageNumber);
         if (cancelled) return;
 
@@ -180,7 +189,9 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     };
 
     render();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [numPages, pageNumber, effectiveScale, rotation, version]);
 
   // Search across every page using PDF text content (works for text-based PDFs).
@@ -196,7 +207,10 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const text = await page.getTextContent();
-      const pageText = (text.items as any[]).map((item) => item.str || '').join(' ').toLowerCase();
+      const pageText = (text.items as any[])
+        .map((item) => item.str || '')
+        .join(' ')
+        .toLowerCase();
       let from = 0;
       while (true) {
         const index = pageText.indexOf(term, from);
@@ -252,24 +266,32 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
     setHighlights(rects);
   }, [query, matches, activeMatch, pageNumber, rotation, effectiveScale, pageSize]);
 
-  const goToPage = useCallback((next: number) => {
-    if (next < 1 || next > numPages || numPages === 0) return;
-    setPageNumber(next);
-    setPageInput(String(next));
-  }, [numPages]);
+  const goToPage = useCallback(
+    (next: number) => {
+      if (next < 1 || next > numPages || numPages === 0) return;
+      setPageNumber(next);
+      setPageInput(String(next));
+    },
+    [numPages],
+  );
 
-  const goToMatch = useCallback((index: number) => {
-    if (matches.length === 0) return;
-    const wrapped = (index + matches.length) % matches.length;
-    setActiveMatch(wrapped);
-    const target = matches[wrapped].page;
-    setPageNumber(target);
-    setPageInput(String(target));
-  }, [matches]);
+  const goToMatch = useCallback(
+    (index: number) => {
+      if (matches.length === 0) return;
+      const wrapped = (index + matches.length) % matches.length;
+      setActiveMatch(wrapped);
+      const target = matches[wrapped].page;
+      setPageNumber(target);
+      setPageInput(String(target));
+    },
+    [matches],
+  );
 
   const changeScale = (delta: number) => {
     setFitMode(false);
-    setScale((current) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number((current + delta).toFixed(2)))));
+    setScale((current) =>
+      Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number((current + delta).toFixed(2)))),
+    );
   };
 
   // Download via apiFetch (Bearer header) instead of a ?token= URL, so the
@@ -329,17 +351,27 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
         <div className="h-5 w-px bg-[#303040]" />
 
         <div className="flex items-center gap-1 text-neutral-300">
-          <button onClick={() => changeScale(-0.2)} className="p-1.5 rounded hover:bg-white/10" title="Zoom out">
+          <button
+            onClick={() => changeScale(-0.2)}
+            className="p-1.5 rounded hover:bg-white/10"
+            title="Zoom out"
+          >
             <ZoomOut className="w-4 h-4" />
           </button>
           <button
-            onClick={() => { setFitMode(true); }}
+            onClick={() => {
+              setFitMode(true);
+            }}
             className={`px-2 py-1 rounded hover:bg-white/10 ${fitMode ? 'text-blue-400' : ''}`}
             title="Fit page to view"
           >
             {Math.round(effectiveScale * 100)}%
           </button>
-          <button onClick={() => changeScale(0.2)} className="p-1.5 rounded hover:bg-white/10" title="Zoom in">
+          <button
+            onClick={() => changeScale(0.2)}
+            className="p-1.5 rounded hover:bg-white/10"
+            title="Zoom in"
+          >
             <ZoomIn className="w-4 h-4" />
           </button>
           <button
@@ -354,7 +386,10 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
         <div className="h-5 w-px bg-[#303040]" />
 
         <form
-          onSubmit={(e) => { e.preventDefault(); runSearch(); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            runSearch();
+          }}
           className="flex items-center gap-1 flex-1 min-w-[180px]"
         >
           <div className="relative flex-1">
@@ -378,10 +413,20 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
           )}
           {matches.length > 0 && (
             <>
-              <button type="button" onClick={() => goToMatch(activeMatch - 1)} className="p-1 rounded hover:bg-white/10" title="Previous match">
+              <button
+                type="button"
+                onClick={() => goToMatch(activeMatch - 1)}
+                className="p-1 rounded hover:bg-white/10"
+                title="Previous match"
+              >
                 <ChevronLeft className="w-3.5 h-3.5 text-neutral-300" />
               </button>
-              <button type="button" onClick={() => goToMatch(activeMatch + 1)} className="p-1 rounded hover:bg-white/10" title="Next match">
+              <button
+                type="button"
+                onClick={() => goToMatch(activeMatch + 1)}
+                className="p-1 rounded hover:bg-white/10"
+                title="Next match"
+              >
                 <ChevronRight className="w-3.5 h-3.5 text-neutral-300" />
               </button>
             </>
@@ -399,7 +444,10 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
       </div>
 
       {/* Document stage */}
-      <div ref={stageRef} className="flex-1 overflow-auto flex items-start justify-center p-4 bg-[#101014]">
+      <div
+        ref={stageRef}
+        className="flex-1 overflow-auto flex items-start justify-center p-4 bg-[#101014]"
+      >
         {loading && (
           <div className="flex flex-col items-center justify-center gap-3 text-neutral-400 text-xs h-full min-h-[300px]">
             <Loader2 className="w-7 h-7 text-blue-400 animate-spin" />
@@ -426,7 +474,11 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ file }) => {
             style={{ width: pageSize.width || undefined, height: pageSize.height || undefined }}
           >
             <canvas ref={canvasRef} className="block" />
-            <div ref={textLayerRef} className="textLayer" style={{ position: 'absolute', top: 0, left: 0 }} />
+            <div
+              ref={textLayerRef}
+              className="textLayer"
+              style={{ position: 'absolute', top: 0, left: 0 }}
+            />
             {highlights.map((rect, i) => (
               <div
                 key={i}

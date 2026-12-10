@@ -6,34 +6,35 @@ A self-hosted mesh repository and dashboard for 3D printer models, print farms, 
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **Headless Thumbnail Engine** | Puppeteer + Three.js → 512×512 PNGs (concurrency: 2, exponential retry) |
-| **3D Model Viewer** | Embedded Three.js viewer (.stl, .3mf, .obj with OrbitControls, wireframe toggle) |
-| **Mesh Analytics** | Bounding box, volume ($cm^3$), weight estimate, filament cost calculator |
-| **Archive Extraction** | Multi-file uploads (.zip, .7z → auto-extract, detect primary 3D file; PDFs kept alongside models) |
-| **PDF Documents** | Standalone PDF items and model attachments with an in-app pdf.js reader (page navigation, zoom, rotate, text search for text-based PDFs) and first-page previews |
-| **Tag Registry** | Global colored tags with notes, usage counts, a manager page, and colored chips on items and filters |
-| **Collections & Folders** | Nested folder hierarchy with model organization |
-| **Dual Authentication** | Session cookies + JWT Bearer tokens (Bearer fallback supports embedded/non-cookie contexts) |
-| **Admin Panel** | User management, provisioning, password resets |
+| Feature                       | Description                                                                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Headless Thumbnail Engine** | Puppeteer + Three.js → 512×512 PNGs (concurrency: 2, exponential retry)                                                                                          |
+| **3D Model Viewer**           | Embedded Three.js viewer (.stl, .3mf, .obj with OrbitControls, wireframe toggle)                                                                                 |
+| **Mesh Analytics**            | Bounding box, volume ($cm^3$), weight estimate, filament cost calculator                                                                                         |
+| **Archive Extraction**        | Multi-file uploads (.zip, .7z → auto-extract, detect primary 3D file; PDFs kept alongside models)                                                                |
+| **PDF Documents**             | Standalone PDF items and model attachments with an in-app pdf.js reader (page navigation, zoom, rotate, text search for text-based PDFs) and first-page previews |
+| **Tag Registry**              | Global colored tags with notes, usage counts, a manager page, and colored chips on items and filters                                                             |
+| **Collections & Folders**     | Nested folder hierarchy with model organization                                                                                                                  |
+| **Dual Authentication**       | Session cookies + JWT Bearer tokens (Bearer fallback supports embedded/non-cookie contexts)                                                                      |
+| **Admin Panel**               | User management, provisioning, password resets                                                                                                                   |
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Runtime | Node.js 20 in Docker images; LXC installer installs/requires Node 22 (v22 verified); server bundle targets Node 22; Express 4 |
-| Database | SQLite (`better-sqlite3`, WAL mode) |
-| Frontend | React 19, TypeScript, Tailwind CSS |
-| 3D Engine | Three.js with STLLoader, OBJLoader, ThreeMFLoader |
+| Layer     | Technology                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Runtime   | Node.js 20 in Docker images; LXC installer installs/requires Node 22 (v22 verified); server bundle targets Node 22; Express 4 |
+| Database  | SQLite (`better-sqlite3`, WAL mode)                                                                                           |
+| Frontend  | React 19, TypeScript, Tailwind CSS                                                                                            |
+| 3D Engine | Three.js with STLLoader, OBJLoader, ThreeMFLoader                                                                             |
 
 ---
 
 ## Quick Start
 
 ### Development
+
 ```bash
 cp .env.example .env   # Fill in the three secrets, set GOOSE_SEED_DB=true
 npm install && npm run dev
@@ -41,6 +42,7 @@ npm install && npm run dev
 ```
 
 ### Production
+
 ```bash
 cp .env.example .env   # Fill in all secrets; set ADMIN_PASSWORD for first-run seeding
 npm run build && npm start
@@ -97,10 +99,10 @@ Administrators can create complete backups of the vault database and all uploads
 
 ### API Endpoints
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| GET | `/api/admin/backup` | Admin | Streams ZIP archive containing vault.db, manifest.json, and uploads/ |
-| POST | `/api/admin/backup/restore` | Admin | Restores from a backup ZIP (replaces all current data) |
+| Method | Endpoint                    | Auth  | Description                                                          |
+| ------ | --------------------------- | ----- | -------------------------------------------------------------------- |
+| GET    | `/api/admin/backup`         | Admin | Streams ZIP archive containing vault.db, manifest.json, and uploads/ |
+| POST   | `/api/admin/backup/restore` | Admin | Restores from a backup ZIP (replaces all current data)               |
 
 ### Backup Contents
 
@@ -136,17 +138,17 @@ Schema version **6** — see [MIGRATION_GUIDE.md](./MIGRATION_GUIDE.md)
 
 ## API Quick Reference
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| GET | `/api/models` | ✓ | Paginated search over title, description and attachment filenames (tags, filters) |
-| POST | `/api/models` | ✓ | Multi-file upload or archive extraction |
-| GET | `/api/tags` | — | Public tag registry with usage counts |
-| GET | `/api/tags/:id` | — | Public single-tag read |
-| POST | `/api/tags` | ✓ | Create or reuse a global tag |
-| PUT | `/api/tags/:id` | Admin | Rename, recolor, or annotate a tag |
-| DELETE | `/api/tags/:id` | Admin | Delete a tag and detach it from all items |
-| POST | `/api/auth/login` | — | Returns access + refresh tokens |
-| POST | `/api/auth/refresh` | Bearer refresh token | Rotates refresh token and returns a new access token |
+| Method | Endpoint            | Auth                 | Description                                                                       |
+| ------ | ------------------- | -------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/api/models`       | ✓                    | Paginated search over title, description and attachment filenames (tags, filters) |
+| POST   | `/api/models`       | ✓                    | Multi-file upload or archive extraction                                           |
+| GET    | `/api/tags`         | —                    | Public tag registry with usage counts                                             |
+| GET    | `/api/tags/:id`     | —                    | Public single-tag read                                                            |
+| POST   | `/api/tags`         | ✓                    | Create or reuse a global tag                                                      |
+| PUT    | `/api/tags/:id`     | Admin                | Rename, recolor, or annotate a tag                                                |
+| DELETE | `/api/tags/:id`     | Admin                | Delete a tag and detach it from all items                                         |
+| POST   | `/api/auth/login`   | —                    | Returns access + refresh tokens                                                   |
+| POST   | `/api/auth/refresh` | Bearer refresh token | Rotates refresh token and returns a new access token                              |
 
 `✓` means any logged-in user. Unsafe methods still require the CSRF header; see
 [SECURITY_GUIDE.md](./SECURITY_GUIDE.md).
@@ -159,6 +161,7 @@ No separate API reference is checked in; see `server/routes/*.ts` and the root
 ## Deployment
 
 ### Proxmox LXC (Recommended)
+
 Prerequisite: clone this repo to `/opt/slag3D` inside a Debian 12/Ubuntu 22.04+ LXC as root
 (the installer also checks for ~2.5 GB free disk and outbound network access).
 
@@ -173,6 +176,7 @@ prints it, verifies login via `/api/auth/login`, and re-syncs the account with
 preserved.
 
 ### Docker Compose
+
 ```bash
 # Set JWT_SECRET, REFRESH_TOKEN_SECRET and SESSION_SECRET in .env first
 docker compose up -d
@@ -183,11 +187,11 @@ docker compose up -d
 
 ## Default Admin Credentials
 
-| Username | Password | Role | Notes |
-|----------|----------|------|-------|
-| `admin` | `admin123` | Administrator | **Dev mode only** — change after first login |
-| `admin` (or `ADMIN_USER`) | `ADMIN_PASSWORD` | Administrator | First run when `users` is empty |
-| `admin` (or `ADMIN_USER` from `.env`) | random | Administrator | LXC installer — see `/opt/slag3D/.env` (`ADMIN_PASSWORD`) |
+| Username                              | Password         | Role          | Notes                                                     |
+| ------------------------------------- | ---------------- | ------------- | --------------------------------------------------------- |
+| `admin`                               | `admin123`       | Administrator | **Dev mode only** — change after first login              |
+| `admin` (or `ADMIN_USER`)             | `ADMIN_PASSWORD` | Administrator | First run when `users` is empty                           |
+| `admin` (or `ADMIN_USER` from `.env`) | random           | Administrator | LXC installer — see `/opt/slag3D/.env` (`ADMIN_PASSWORD`) |
 
 Change your password with the lock icon (tooltip "Change Password") in the top navigation bar.
 
@@ -221,9 +225,9 @@ itself enforce the UI's 12-character password policy.
 - Documentation: See related guides below
 
 ---
+
 **Schema version**: 6
 **Last Updated**: Dec 2026
-
 
 <a href="https://www.buymeacoffee.com/probers1" target="_blank">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 45px !important;width: 162px !important;" >

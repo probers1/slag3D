@@ -31,7 +31,9 @@ import tagsRouter from './server/routes/tags.ts';
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
   max: 200, // Limit to 200 requests per minute per IP
-  message: { error: 'Too many requests to this API endpoint from a single IP, please wait a minute.' },
+  message: {
+    error: 'Too many requests to this API endpoint from a single IP, please wait a minute.',
+  },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -78,7 +80,9 @@ const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 // =============================================================================
 const cspDirectives = [
   "default-src 'self'",
-  process.env.NODE_ENV === 'production' ? "script-src 'self'" : "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+  process.env.NODE_ENV === 'production'
+    ? "script-src 'self'"
+    : "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -130,7 +134,7 @@ app.use(
       sameSite: 'strict',
       path: '/',
     },
-  })
+  }),
 );
 
 app.use(authResolverMiddleware);
@@ -161,30 +165,34 @@ const MODEL_CONTENT_TYPES: Record<string, string> = {
 // payloads are always delivered as downloads (`Content-Disposition:
 // attachment`) so a stray .html/.svg can never be rendered inline - which
 // would be a stored XSS vector.
-app.use('/uploads', (req, res, next) => {
-  if (req.userId || req.path.startsWith('/thumbnails/')) {
-    return next();
-  }
-  return res.status(401).json({ error: 'Authentication required' });
-}, express.static(UPLOADS_DIR, {
-  setHeaders(res, filePath) {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-
-    // Thumbnails stay inline so <img> tags keep working; model files are
-    // downloads only (Three.js loads them via XHR, which is unaffected).
-    if (filePath.includes(`${path.sep}models${path.sep}`)) {
-      res.setHeader('Content-Disposition', 'attachment');
-
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MODEL_CONTENT_TYPES[ext];
-      if (contentType) {
-        // `send` only sets a content type when none is present yet, so this
-        // explicit value wins.
-        res.setHeader('Content-Type', contentType);
-      }
+app.use(
+  '/uploads',
+  (req, res, next) => {
+    if (req.userId || req.path.startsWith('/thumbnails/')) {
+      return next();
     }
+    return res.status(401).json({ error: 'Authentication required' });
   },
-}));
+  express.static(UPLOADS_DIR, {
+    setHeaders(res, filePath) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      // Thumbnails stay inline so <img> tags keep working; model files are
+      // downloads only (Three.js loads them via XHR, which is unaffected).
+      if (filePath.includes(`${path.sep}models${path.sep}`)) {
+        res.setHeader('Content-Disposition', 'attachment');
+
+        const ext = path.extname(filePath).toLowerCase();
+        const contentType = MODEL_CONTENT_TYPES[ext];
+        if (contentType) {
+          // `send` only sets a content type when none is present yet, so this
+          // explicit value wins.
+          res.setHeader('Content-Type', contentType);
+        }
+      }
+    },
+  }),
+);
 
 // A missing upload must never fall through to the SPA fallback: the client
 // would receive index.html instead of the binary model file and fail with
@@ -228,9 +236,7 @@ if (!isProduction) {
   app.use(vite.middlewares);
 } else {
   // If running from bundled dist/server.js, __dirname is already /opt/slag3D/dist
-  const distDir = __dirname.endsWith('dist')
-    ? __dirname
-    : path.resolve(__dirname, 'dist');
+  const distDir = __dirname.endsWith('dist') ? __dirname : path.resolve(__dirname, 'dist');
 
   app.use(express.static(distDir));
   app.get('*', (req, res) => {

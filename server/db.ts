@@ -48,7 +48,9 @@ export { db };
  */
 export function getCurrentVersion(): number {
   try {
-    const row = db.prepare(`SELECT version FROM schema_versions WHERE id = 1`).get() as { version: number } | null;
+    const row = db.prepare(`SELECT version FROM schema_versions WHERE id = 1`).get() as {
+      version: number;
+    } | null;
     return row?.version || 0;
   } catch {
     return -1; // Indicates uninitialized DB state
@@ -60,7 +62,9 @@ export function getCurrentVersion(): number {
  */
 export function hasMigrationTable(): boolean {
   try {
-    const rows = db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='schema_versions'`).all() as Array<{ name: string }>;
+    const rows = db
+      .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='schema_versions'`)
+      .all() as Array<{ name: string }>;
     return rows.length > 0;
   } catch {
     return false;
@@ -72,7 +76,8 @@ export function hasMigrationTable(): boolean {
  */
 export function seedAdminIfRequested(): void {
   try {
-    const countRow = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number } | undefined;
+    const countRow = db.prepare('SELECT COUNT(*) AS count FROM users').get() as
+      { count: number } | undefined;
     const adminPassword = process.env.ADMIN_PASSWORD;
     const shouldSeed = process.env.GOOSE_SEED_DB === 'true' || Boolean(adminPassword);
 
@@ -81,7 +86,9 @@ export function seedAdminIfRequested(): void {
       const password = adminPassword || 'admin123';
       const salt = bcrypt.genSaltSync(10);
       const hash = bcrypt.hashSync(password, salt);
-      const insert = db.prepare(`INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, 'admin')`);
+      const insert = db.prepare(
+        `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, 'admin')`,
+      );
       insert.run(uuidv4(), adminUser, hash);
       console.log(`[SLAG3D] Created default admin user (${adminUser})`);
       if (!adminPassword) {
@@ -98,7 +105,9 @@ export function seedAdminIfRequested(): void {
  */
 export async function initDatabase(): Promise<void> {
   const currentVersion = getCurrentVersion();
-  console.log(`[DATABASE] Checking database schema (current version: ${currentVersion >= 0 ? currentVersion : 'uninitialized'})...`);
+  console.log(
+    `[DATABASE] Checking database schema (current version: ${currentVersion >= 0 ? currentVersion : 'uninitialized'})...`,
+  );
 
   // Ensure schema_versions table exists with version tracking
   if (!hasMigrationTable()) {
@@ -118,13 +127,13 @@ export async function initDatabase(): Promise<void> {
     if (migrationsModule?.runMigrations) {
       console.log('[MIGRATIONS] Checking and executing pending migrations...');
       const result = migrationsModule.runMigrations(db);
-      
+
       // Fail fast if any migrations encountered errors
       if (Object.keys(result.errors).length > 0) {
         console.error('[MIGRATIONS] Migration errors detected - aborting setup:', result.errors);
         throw new Error('Migration errors: ' + JSON.stringify(result.errors));
       }
-      
+
       console.log('[MIGRATIONS] Completed migration check successfully\n');
     } else {
       console.error('[MIGRATIONS] WARNING: migrations/index entry point missing, using fallback');
@@ -267,13 +276,19 @@ function applyFallbackTables(): void {
   `);
 
   // Record latest schema version
-  const currentVersionRow = db.prepare(`SELECT version FROM schema_versions WHERE id = 1`).get() as { version?: number } | null;
+  const currentVersionRow = db
+    .prepare(`SELECT version FROM schema_versions WHERE id = 1`)
+    .get() as { version?: number } | null;
   if (!currentVersionRow) {
-    db.prepare(`INSERT INTO schema_versions (id, version, applied_at) VALUES (1, ?, ?)`).run(6, new Date().toISOString());
+    db.prepare(`INSERT INTO schema_versions (id, version, applied_at) VALUES (1, ?, ?)`).run(
+      6,
+      new Date().toISOString(),
+    );
   } else {
-    db.prepare(`UPDATE schema_versions SET version = 6, applied_at = ? WHERE id = 1`).run(new Date().toISOString());
+    db.prepare(`UPDATE schema_versions SET version = 6, applied_at = ? WHERE id = 1`).run(
+      new Date().toISOString(),
+    );
   }
 
   console.log('[MIGRATIONS] Fallback tables created with full schema (v6)\n');
 }
-

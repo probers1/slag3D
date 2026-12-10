@@ -11,7 +11,8 @@ import Database from 'better-sqlite3';
 
 export function v3_add_soft_delete(db: Database.Database): { version: number; timestamp: string } {
   // Use pragma_table_info to check if column exists before attempting to add it
-  const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string; type?: string }> | [];
+  const columns = db.prepare(`PRAGMA table_info(users)`).all() as
+    Array<{ name: string; type?: string }> | [];
   const hasColumn = (name: string) => columns.some((c) => c.name === name);
 
   if (!hasColumn('is_deleted')) {

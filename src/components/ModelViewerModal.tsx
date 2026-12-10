@@ -1,12 +1,5 @@
 // src/components/ModelViewerModal.tsx
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-  useMemo,
-  Suspense,
-} from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo, Suspense } from 'react';
 import * as THREE from 'three';
 import { ErrorBoundary } from './ErrorBoundary';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -143,7 +136,8 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
           if (prev && data.model.files.some((f: ModelFile) => f.id === prev)) {
             return prev;
           }
-          const primary = data.model.files.find((f: ModelFile) => f.is_primary_3d === 1) || data.model.files[0];
+          const primary =
+            data.model.files.find((f: ModelFile) => f.is_primary_3d === 1) || data.model.files[0];
           return primary ? primary.id : null;
         });
       }
@@ -294,249 +288,267 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
   };
 
   // Load active 3D file into the Three.js scene
-  const loadActiveMesh = useCallback((activeFile: ModelFile) => {
-    if (!sceneRef.current || !cameraRef.current || !controlsRef.current) return;
+  const loadActiveMesh = useCallback(
+    (activeFile: ModelFile) => {
+      if (!sceneRef.current || !cameraRef.current || !controlsRef.current) return;
 
-    const scene = sceneRef.current;
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
+      const scene = sceneRef.current;
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
 
-    setLoadingMesh(true);
+      setLoadingMesh(true);
 
-    // Clean up existing mesh
-    if (activeMeshRef.current) {
-      scene.remove(activeMeshRef.current);
-      activeMeshRef.current.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          const mesh = child as THREE.Mesh;
-          mesh.geometry?.dispose();
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach((m) => m.dispose());
-          } else {
-            mesh.material?.dispose();
-          }
-        }
-      });
-      activeMeshRef.current = null;
-    }
-
-    const material = new THREE.MeshStandardMaterial({
-      color: 0x3b82f6,
-      roughness: 0.35,
-      metalness: 0.25,
-      wireframe,
-    });
-
-    const attachAndPosition = (object: THREE.Object3D, geom?: THREE.BufferGeometry) => {
-      scene.add(object);
-      activeMeshRef.current = object;
-
-      const box = new THREE.Box3().setFromObject(object);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-
-      object.position.x += -center.x;
-      object.position.y += -center.y + size.y / 2; // Sit flush on grid
-      object.position.z += -center.z;
-
-      const maxDim = Math.max(size.x, size.y, size.z) || 50;
-      const fov = 45 * (Math.PI / 180);
-      const cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.5;
-
-      camera.position.set(cameraZ * 0.7, cameraZ * 0.5, cameraZ * 0.7);
-      camera.lookAt(0, size.y / 4, 0);
-      controls.target.set(0, size.y / 4, 0);
-      controls.update();
-
-      // Compute slicing analytics
-      let volumeMm3 = 0;
-      if (geom) {
-        volumeMm3 = calculateMeshVolume(geom);
-      } else {
-        object.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh && (child as THREE.Mesh).geometry) {
-            volumeMm3 += calculateMeshVolume((child as THREE.Mesh).geometry);
+      // Clean up existing mesh
+      if (activeMeshRef.current) {
+        scene.remove(activeMeshRef.current);
+        activeMeshRef.current.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.geometry?.dispose();
+            if (Array.isArray(mesh.material)) {
+              mesh.material.forEach((m) => m.dispose());
+            } else {
+              mesh.material?.dispose();
+            }
           }
         });
+        activeMeshRef.current = null;
       }
 
-      const volumeCm3 = volumeMm3 / 1000.0;
-      // Standard PLA density = 1.24 g/cm3; assuming effective infill/walls (~45% of solid volume)
-      const weightGrams = volumeCm3 * 1.24 * 0.45;
-
-      setMeshStats({
-        widthMm: Number(size.x.toFixed(1)),
-        depthMm: Number(size.z.toFixed(1)),
-        heightMm: Number(size.y.toFixed(1)),
-        volumeCm3: Number(volumeCm3.toFixed(2)),
-        weightGrams: Number(weightGrams.toFixed(1)),
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x3b82f6,
+        roughness: 0.35,
+        metalness: 0.25,
+        wireframe,
       });
 
-      setLoadingMesh(false);
-    };
+      const attachAndPosition = (object: THREE.Object3D, geom?: THREE.BufferGeometry) => {
+        scene.add(object);
+        activeMeshRef.current = object;
 
-    const ext = activeFile.original_name.split('.').pop()?.toLowerCase();
+        const box = new THREE.Box3().setFromObject(object);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
 
-    const storedAuthToken = getStoredToken();
+        object.position.x += -center.x;
+        object.position.y += -center.y + size.y / 2; // Sit flush on grid
+        object.position.z += -center.z;
 
-    if (ext === 'stl') {
-      const loader = new STLLoader();
-      if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
-      }
-      loader.load(
-        activeFile.file_path,
-        (geometry) => {
-          geometry.computeVertexNormals();
-          const mesh = new THREE.Mesh(geometry, material);
-          attachAndPosition(mesh, geometry);
-        },
-        undefined,
-        (err) => {
-          console.error('STL loading error:', err);
-          setLoadingMesh(false);
-        }
-      );
-    } else if (ext === 'obj') {
-      const loader = new OBJLoader();
-      if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
-      }
-      loader.load(
-        activeFile.file_path,
-        (obj) => {
-          obj.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              (child as THREE.Mesh).material = material;
+        const maxDim = Math.max(size.x, size.y, size.z) || 50;
+        const fov = 45 * (Math.PI / 180);
+        const cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.5;
+
+        camera.position.set(cameraZ * 0.7, cameraZ * 0.5, cameraZ * 0.7);
+        camera.lookAt(0, size.y / 4, 0);
+        controls.target.set(0, size.y / 4, 0);
+        controls.update();
+
+        // Compute slicing analytics
+        let volumeMm3 = 0;
+        if (geom) {
+          volumeMm3 = calculateMeshVolume(geom);
+        } else {
+          object.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh && (child as THREE.Mesh).geometry) {
+              volumeMm3 += calculateMeshVolume((child as THREE.Mesh).geometry);
             }
           });
-          attachAndPosition(obj);
-        },
-        undefined,
-        (err) => {
-          console.error('OBJ loading error:', err);
-          setLoadingMesh(false);
         }
-      );
-    } else if (ext === '3mf') {
-      const loader = new ThreeMFLoader();
-      if (storedAuthToken) {
-        loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
-      }
-      loader.load(
-        activeFile.file_path,
-        (group) => {
-          group.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              (child as THREE.Mesh).material = material;
-            }
-          });
-          attachAndPosition(group);
-        },
-        undefined,
-        (err) => {
-          console.error('3MF loading error:', err);
-          setLoadingMesh(false);
+
+        const volumeCm3 = volumeMm3 / 1000.0;
+        // Standard PLA density = 1.24 g/cm3; assuming effective infill/walls (~45% of solid volume)
+        const weightGrams = volumeCm3 * 1.24 * 0.45;
+
+        setMeshStats({
+          widthMm: Number(size.x.toFixed(1)),
+          depthMm: Number(size.z.toFixed(1)),
+          heightMm: Number(size.y.toFixed(1)),
+          volumeCm3: Number(volumeCm3.toFixed(2)),
+          weightGrams: Number(weightGrams.toFixed(1)),
+        });
+
+        setLoadingMesh(false);
+      };
+
+      const ext = activeFile.original_name.split('.').pop()?.toLowerCase();
+
+      const storedAuthToken = getStoredToken();
+
+      if (ext === 'stl') {
+        const loader = new STLLoader();
+        if (storedAuthToken) {
+          loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
         }
-      );
-    } else if (ext === 'gcode' || ext === 'gco' || ext === 'g') {
-      // G-code files - parse as wireframe
-      fetch(activeFile.file_path, {
-        headers: storedAuthToken ? { Authorization: `Bearer ${storedAuthToken}` } : {},
-      })
-        .then((res) => res.text())
-        .then((text) => {
-          const lines = text.split('\n');
-          const positions = [];
-          const colors = [];
-          let currentX = 0, currentY = 0, currentZ = 0;
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith(';')) continue;
-
-            const match = trimmed.match(/^G[01]\s.*?X([+-]?\d*\.?\d+).*?Y([+-]?\d*\.?\d+)(?:.*?Z([+-]?\d*\.?\d+))?(?:.*?E([+-]?\d*\.?\d+))?/i);
-            if (match) {
-              const x = parseFloat(match[1]);
-              const y = parseFloat(match[2]);
-              const z = match[3] ? parseFloat(match[3]) : currentZ;
-              const e = match[4] ? parseFloat(match[4]) : null;
-
-              const isExtrusionMove = e !== null && e > 0;
-
-              // Add line segment from current position to new position
-              positions.push(currentX, currentY, currentZ, x, y, z);
-              const color = isExtrusionMove ? 0x00ffff : 0x888888; // Cyan for extrusion, gray for travel
-              colors.push(
-                (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255,
-                (color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255
-              );
-
-              currentX = x;
-              currentY = y;
-              currentZ = z;
-            }
-          }
-
-          if (positions.length >= 6) {
-            const geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-            const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 });
-            const lineMesh = new THREE.LineSegments(geometry, lineMaterial);
-            attachAndPosition(lineMesh, geometry);
-          } else {
-            // Fallback
-            const geom = new THREE.BoxGeometry(32, 48, 24);
-            geom.center();
-            const mesh = new THREE.LineSegments(
-              new THREE.EdgesGeometry(geom),
-              new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 })
-            );
-            attachAndPosition(mesh, geom);
-          }
+        loader.load(
+          activeFile.file_path,
+          (geometry) => {
+            geometry.computeVertexNormals();
+            const mesh = new THREE.Mesh(geometry, material);
+            attachAndPosition(mesh, geometry);
+          },
+          undefined,
+          (err) => {
+            console.error('STL loading error:', err);
+            setLoadingMesh(false);
+          },
+        );
+      } else if (ext === 'obj') {
+        const loader = new OBJLoader();
+        if (storedAuthToken) {
+          loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
+        }
+        loader.load(
+          activeFile.file_path,
+          (obj) => {
+            obj.traverse((child) => {
+              if ((child as THREE.Mesh).isMesh) {
+                (child as THREE.Mesh).material = material;
+              }
+            });
+            attachAndPosition(obj);
+          },
+          undefined,
+          (err) => {
+            console.error('OBJ loading error:', err);
+            setLoadingMesh(false);
+          },
+        );
+      } else if (ext === '3mf') {
+        const loader = new ThreeMFLoader();
+        if (storedAuthToken) {
+          loader.setRequestHeader({ Authorization: `Bearer ${storedAuthToken}` });
+        }
+        loader.load(
+          activeFile.file_path,
+          (group) => {
+            group.traverse((child) => {
+              if ((child as THREE.Mesh).isMesh) {
+                (child as THREE.Mesh).material = material;
+              }
+            });
+            attachAndPosition(group);
+          },
+          undefined,
+          (err) => {
+            console.error('3MF loading error:', err);
+            setLoadingMesh(false);
+          },
+        );
+      } else if (ext === 'gcode' || ext === 'gco' || ext === 'g') {
+        // G-code files - parse as wireframe
+        fetch(activeFile.file_path, {
+          headers: storedAuthToken ? { Authorization: `Bearer ${storedAuthToken}` } : {},
         })
-        .catch((err) => {
-          console.error('G-code loading error:', err);
-          setLoadingMesh(false);
+          .then((res) => res.text())
+          .then((text) => {
+            const lines = text.split('\n');
+            const positions = [];
+            const colors = [];
+            let currentX = 0,
+              currentY = 0,
+              currentZ = 0;
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith(';')) continue;
+
+              const match = trimmed.match(
+                /^G[01]\s.*?X([+-]?\d*\.?\d+).*?Y([+-]?\d*\.?\d+)(?:.*?Z([+-]?\d*\.?\d+))?(?:.*?E([+-]?\d*\.?\d+))?/i,
+              );
+              if (match) {
+                const x = parseFloat(match[1]);
+                const y = parseFloat(match[2]);
+                const z = match[3] ? parseFloat(match[3]) : currentZ;
+                const e = match[4] ? parseFloat(match[4]) : null;
+
+                const isExtrusionMove = e !== null && e > 0;
+
+                // Add line segment from current position to new position
+                positions.push(currentX, currentY, currentZ, x, y, z);
+                const color = isExtrusionMove ? 0x00ffff : 0x888888; // Cyan for extrusion, gray for travel
+                colors.push(
+                  (color >> 16) / 255,
+                  ((color >> 8) & 0xff) / 255,
+                  (color & 0xff) / 255,
+                  (color >> 16) / 255,
+                  ((color >> 8) & 0xff) / 255,
+                  (color & 0xff) / 255,
+                );
+
+                currentX = x;
+                currentY = y;
+                currentZ = z;
+              }
+            }
+
+            if (positions.length >= 6) {
+              const geometry = new THREE.BufferGeometry();
+              geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+              geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+              const lineMaterial = new THREE.LineBasicMaterial({
+                vertexColors: true,
+                linewidth: 2,
+              });
+              const lineMesh = new THREE.LineSegments(geometry, lineMaterial);
+              attachAndPosition(lineMesh, geometry);
+            } else {
+              // Fallback
+              const geom = new THREE.BoxGeometry(32, 48, 24);
+              geom.center();
+              const mesh = new THREE.LineSegments(
+                new THREE.EdgesGeometry(geom),
+                new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 }),
+              );
+              attachAndPosition(mesh, geom);
+            }
+          })
+          .catch((err) => {
+            console.error('G-code loading error:', err);
+            setLoadingMesh(false);
+          });
+      } else if (ext === 'step' || ext === 'stp') {
+        // STEP/STP files - placeholder (violet wireframe dodecahedron)
+        const geom = new THREE.DodecahedronGeometry(25, 0);
+        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 });
+        const lineMesh = new THREE.LineSegments(new THREE.EdgesGeometry(geom), lineMaterial);
+        attachAndPosition(lineMesh, geom);
+      } else if (ext === 'scad') {
+        // SCAD files - orange cube placeholder with wireframe
+        const scadMaterial = new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          roughness: 0.6,
+          metalness: 0.1,
+          transparent: true,
+          opacity: 0.9,
         });
-    } else if (ext === 'step' || ext === 'stp') {
-      // STEP/STP files - placeholder (violet wireframe dodecahedron)
-      const geom = new THREE.DodecahedronGeometry(25, 0);
-      const lineMaterial = new THREE.LineBasicMaterial({ color: 0x8b5cf6, linewidth: 2 });
-      const lineMesh = new THREE.LineSegments(new THREE.EdgesGeometry(geom), lineMaterial);
-      attachAndPosition(lineMesh, geom);
-    } else if (ext === 'scad') {
-      // SCAD files - orange cube placeholder with wireframe
-      const scadMaterial = new THREE.MeshStandardMaterial({
-        color: 0xf97316,
-        roughness: 0.6,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.9
-      });
-      const boxGeo = new THREE.BoxGeometry(32, 48, 24);
-      boxGeo.center();
-      const mesh = new THREE.Mesh(boxGeo, scadMaterial);
-      const edges = new THREE.EdgesGeometry(boxGeo);
-      const wireframe = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.5
-      }));
-      mesh.add(wireframe);
-      attachAndPosition(mesh, boxGeo);
-    } else {
-      const geom = new THREE.DodecahedronGeometry(25, 0);
-      const mesh = new THREE.Mesh(geom, material);
-      attachAndPosition(mesh, geom);
-    }
-  }, [wireframe]);
+        const boxGeo = new THREE.BoxGeometry(32, 48, 24);
+        boxGeo.center();
+        const mesh = new THREE.Mesh(boxGeo, scadMaterial);
+        const edges = new THREE.EdgesGeometry(boxGeo);
+        const wireframe = new THREE.LineSegments(
+          edges,
+          new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.5,
+          }),
+        );
+        mesh.add(wireframe);
+        attachAndPosition(mesh, boxGeo);
+      } else {
+        const geom = new THREE.DodecahedronGeometry(25, 0);
+        const mesh = new THREE.Mesh(geom, material);
+        attachAndPosition(mesh, geom);
+      }
+    },
+    [wireframe],
+  );
 
   // When model or selectedFileId changes, load that file into the Three.js scene
   useEffect(() => {
     if (!model || !model.files || model.files.length === 0 || viewerTab === 'pdf') return;
-    const activeFile = model.files.find((f) => f.id === selectedFileId) || model.files.find((f) => !isPdfFile(f));
+    const activeFile =
+      model.files.find((f) => f.id === selectedFileId) || model.files.find((f) => !isPdfFile(f));
     if (activeFile && !isPdfFile(activeFile)) {
       loadActiveMesh(activeFile);
     }
@@ -781,9 +793,11 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
           {/* Modal Top Header */}
           <div className="flex items-center justify-between px-6 py-3.5 border-b border-[#252530] bg-[#1a1a22]">
             <div className="flex items-center gap-3 truncate">
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                isDocumentItem ? 'bg-red-600/20 text-red-400' : 'bg-blue-600/20 text-blue-400'
-              }`}>
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  isDocumentItem ? 'bg-red-600/20 text-red-400' : 'bg-blue-600/20 text-blue-400'
+                }`}
+              >
                 {isDocumentItem ? <FileText className="w-4 h-4" /> : <Box className="w-4 h-4" />}
               </div>
               <div className="truncate">
@@ -819,7 +833,9 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                   }`}
                   title={model.is_favorited ? 'Favorited' : 'Favorite'}
                 >
-                  <Heart className={`w-4 h-4 ${model.is_favorited ? 'fill-current text-red-500' : ''}`} />
+                  <Heart
+                    className={`w-4 h-4 ${model.is_favorited ? 'fill-current text-red-500' : ''}`}
+                  />
                 </button>
               )}
 
@@ -867,8 +883,13 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
               )}
 
               {/* 3D stage stays mounted so the WebGL context survives tab switches */}
-              <div className={`${viewerTab === 'pdf' ? 'hidden' : 'flex'} relative flex-1 min-h-0 flex-col`}>
-                <div ref={mountRef} className="w-full h-full flex-1 cursor-grab active:cursor-grabbing" />
+              <div
+                className={`${viewerTab === 'pdf' ? 'hidden' : 'flex'} relative flex-1 min-h-0 flex-col`}
+              >
+                <div
+                  ref={mountRef}
+                  className="w-full h-full flex-1 cursor-grab active:cursor-grabbing"
+                />
 
                 {/* Active 3D File Switcher Overlay */}
                 {model && model.files.filter((f) => !isPdfFile(f)).length > 1 && (
@@ -885,11 +906,14 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                       }}
                       className="bg-[#121216] border border-[#35354a] rounded-lg px-2.5 py-1 text-white text-xs outline-none focus:border-blue-500 font-medium max-w-[210px] truncate"
                     >
-                      {model.files.filter((f) => !isPdfFile(f)).map((file, idx) => (
-                        <option key={file.id} value={file.id}>
-                          {idx + 1}. {file.original_name} {file.is_primary_3d === 1 ? '★ [Primary]' : ''}
-                        </option>
-                      ))}
+                      {model.files
+                        .filter((f) => !isPdfFile(f))
+                        .map((file, idx) => (
+                          <option key={file.id} value={file.id}>
+                            {idx + 1}. {file.original_name}{' '}
+                            {file.is_primary_3d === 1 ? '★ [Primary]' : ''}
+                          </option>
+                        ))}
                     </select>
                   </div>
                 )}
@@ -943,12 +967,14 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
               {/* PDF document tab */}
               {viewerTab === 'pdf' && currentPdfFile && (
                 <div className="relative flex-1 min-h-0">
-                  <Suspense fallback={
-                    <div className="h-full w-full flex items-center justify-center text-xs text-neutral-400">
-                      <RefreshCw className="w-5 h-5 mr-2 animate-spin text-blue-400" />
-                      Loading PDF viewer...
-                    </div>
-                  }>
+                  <Suspense
+                    fallback={
+                      <div className="h-full w-full flex items-center justify-center text-xs text-neutral-400">
+                        <RefreshCw className="w-5 h-5 mr-2 animate-spin text-blue-400" />
+                        Loading PDF viewer...
+                      </div>
+                    }
+                  >
                     <PdfViewer file={currentPdfFile} />
                   </Suspense>
                   {pdfFiles.length > 1 && (
@@ -978,91 +1004,96 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
             <div className="lg:col-span-5 p-6 flex flex-col gap-6 overflow-y-auto bg-[#18181f]">
               {/* Slicing Analytics (3D tab only) */}
               {viewerTab === '3d' ? (
-              <div className="bg-[#1f1f28] border border-[#2e2e3c] rounded-xl p-4 flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-white flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-blue-400" />
-                    Slicing & Mesh Analytics
-                  </h3>
-                  <span className="text-[10px] text-neutral-400 font-mono">PLA @ 1.24 g/cm³</span>
-                </div>
-
-                {currentActiveFile && (
-                  <div className="text-[11px] text-blue-300 bg-blue-950/40 border border-blue-900/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5 truncate">
-                    <Box className="w-3 h-3 text-blue-400 shrink-0" />
-                    <span className="truncate">Analyzing: <strong>{currentActiveFile.original_name}</strong></span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                  <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
-                    <span className="text-[10px] text-neutral-400">Dimensions (XYZ)</span>
-                    <span className="font-mono font-bold text-white mt-1 tabular-nums">
-                      {meshStats.widthMm} × {meshStats.depthMm} × {meshStats.heightMm}{' '}
-                      <span className="text-[10px] font-normal text-neutral-400">mm</span>
-                    </span>
+                <div className="bg-[#1f1f28] border border-[#2e2e3c] rounded-xl p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold text-white flex items-center gap-2">
+                      <Scale className="w-4 h-4 text-blue-400" />
+                      Slicing & Mesh Analytics
+                    </h3>
+                    <span className="text-[10px] text-neutral-400 font-mono">PLA @ 1.24 g/cm³</span>
                   </div>
 
-                  <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
-                    <span className="text-[10px] text-neutral-400">Watertight Volume</span>
-                    <span className="font-mono font-bold text-white mt-1 tabular-nums">
-                      {meshStats.volumeCm3}{' '}
-                      <span className="text-[10px] font-normal text-neutral-400">cm³</span>
-                    </span>
-                  </div>
+                  {currentActiveFile && (
+                    <div className="text-[11px] text-blue-300 bg-blue-950/40 border border-blue-900/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5 truncate">
+                      <Box className="w-3 h-3 text-blue-400 shrink-0" />
+                      <span className="truncate">
+                        Analyzing: <strong>{currentActiveFile.original_name}</strong>
+                      </span>
+                    </div>
+                  )}
 
-                  <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
-                    <span className="text-[10px] text-neutral-400">Est. PLA Weight</span>
-                    <span className="font-mono font-bold text-emerald-400 mt-1 tabular-nums">
-                      ~{meshStats.weightGrams}{' '}
-                      <span className="text-[10px] font-normal text-neutral-400">g</span>
-                    </span>
-                  </div>
-
-                  <div className="col-span-2 sm:col-span-3 p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] text-neutral-400 block">Estimated Filament Cost</span>
-                      <span className="font-mono font-bold text-amber-400 text-sm mt-0.5 tabular-nums">
-                        ${estimatedCostUsd.toFixed(2)}{' '}
-                        <span className="text-[10px] font-normal text-neutral-400">USD</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
+                      <span className="text-[10px] text-neutral-400">Dimensions (XYZ)</span>
+                      <span className="font-mono font-bold text-white mt-1 tabular-nums">
+                        {meshStats.widthMm} × {meshStats.depthMm} × {meshStats.heightMm}{' '}
+                        <span className="text-[10px] font-normal text-neutral-400">mm</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <span className="text-[10px] text-neutral-500">Rate:</span>
-                      <div className="flex items-center bg-[#202028] border border-[#353545] rounded px-1.5 py-0.5">
-                        <span className="text-neutral-400 text-xs">$</span>
-                        <input
-                          type="number"
-                          min="1"
-                          max="200"
-                          step="1"
-                          value={filamentPriceKg}
-                          onChange={(e) => setFilamentPriceKg(Number(e.target.value))}
-                          className="w-10 bg-transparent text-white text-xs font-mono outline-none text-right pl-0.5"
-                        />
-                        <span className="text-neutral-400 text-[10px]">/kg</span>
+                    <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
+                      <span className="text-[10px] text-neutral-400">Watertight Volume</span>
+                      <span className="font-mono font-bold text-white mt-1 tabular-nums">
+                        {meshStats.volumeCm3}{' '}
+                        <span className="text-[10px] font-normal text-neutral-400">cm³</span>
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex flex-col">
+                      <span className="text-[10px] text-neutral-400">Est. PLA Weight</span>
+                      <span className="font-mono font-bold text-emerald-400 mt-1 tabular-nums">
+                        ~{meshStats.weightGrams}{' '}
+                        <span className="text-[10px] font-normal text-neutral-400">g</span>
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 sm:col-span-3 p-2.5 bg-[#141418] rounded-lg border border-[#2a2a35] flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] text-neutral-400 block">
+                          Estimated Filament Cost
+                        </span>
+                        <span className="font-mono font-bold text-amber-400 text-sm mt-0.5 tabular-nums">
+                          ${estimatedCostUsd.toFixed(2)}{' '}
+                          <span className="text-[10px] font-normal text-neutral-400">USD</span>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span className="text-[10px] text-neutral-500">Rate:</span>
+                        <div className="flex items-center bg-[#202028] border border-[#353545] rounded px-1.5 py-0.5">
+                          <span className="text-neutral-400 text-xs">$</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="200"
+                            step="1"
+                            value={filamentPriceKg}
+                            onChange={(e) => setFilamentPriceKg(Number(e.target.value))}
+                            className="w-10 bg-transparent text-white text-xs font-mono outline-none text-right pl-0.5"
+                          />
+                          <span className="text-neutral-400 text-[10px]">/kg</span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
               ) : (
-              <div className="bg-[#1f1f28] border border-[#2e2e3c] rounded-xl p-4 flex flex-col gap-3">
-                <h3 className="text-xs font-bold text-white flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-red-400" />
-                  Document Viewer
-                </h3>
-                <div className="text-[11px] text-neutral-400 leading-relaxed">
-                  Use the toolbar above to change pages, zoom, rotate, or search text inside the PDF. Select a PDF from the file list to switch documents.
-                </div>
-                {currentPdfFile && (
-                  <div className="text-[11px] text-red-300 bg-red-950/30 border border-red-900/50 rounded-lg px-2.5 py-1.5 flex items-center gap-2 truncate">
-                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate font-mono">{currentPdfFile.original_name}</span>
+                <div className="bg-[#1f1f28] border border-[#2e2e3c] rounded-xl p-4 flex flex-col gap-3">
+                  <h3 className="text-xs font-bold text-white flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-red-400" />
+                    Document Viewer
+                  </h3>
+                  <div className="text-[11px] text-neutral-400 leading-relaxed">
+                    Use the toolbar above to change pages, zoom, rotate, or search text inside the
+                    PDF. Select a PDF from the file list to switch documents.
                   </div>
-                )}
-              </div>
+                  {currentPdfFile && (
+                    <div className="text-[11px] text-red-300 bg-red-950/30 border border-red-900/50 rounded-lg px-2.5 py-1.5 flex items-center gap-2 truncate">
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate font-mono">{currentPdfFile.original_name}</span>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Files List */}
@@ -1078,9 +1109,10 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                 <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
                   {model?.files.map((file) => {
                     const fileIsPdf = isPdfFile(file);
-                    const isCurrent = viewerTab === 'pdf'
-                      ? file.id === currentPdfFile?.id
-                      : file.id === currentActiveFile?.id;
+                    const isCurrent =
+                      viewerTab === 'pdf'
+                        ? file.id === currentPdfFile?.id
+                        : file.id === currentActiveFile?.id;
                     return (
                       <div
                         key={file.id}
@@ -1127,12 +1159,17 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {!isCurrent && (
                             <button
                               onClick={() => handleSelectFile(file)}
                               className="flex items-center gap-1 px-2 py-1 text-[10px] text-blue-400 hover:text-white bg-blue-950/50 hover:bg-blue-600 border border-blue-800/50 rounded transition-colors"
-                              title={fileIsPdf ? 'Open this PDF' : 'Load this file into the 3D viewport'}
+                              title={
+                                fileIsPdf ? 'Open this PDF' : 'Load this file into the 3D viewport'
+                              }
                             >
                               <Eye className="w-3 h-3" />
                               <span>View</span>
@@ -1281,7 +1318,7 @@ export const ModelViewerModal: React.FC<ModelViewerModalProps> = ({
                         {model.tags.map((name) => {
                           const color =
                             availableTags.find(
-                              (tag) => tag.name.toLowerCase() === name.toLowerCase()
+                              (tag) => tag.name.toLowerCase() === name.toLowerCase(),
                             )?.color || '#60a5fa';
                           return (
                             <span

@@ -15,9 +15,9 @@ export interface DatabaseConnection extends Database {
 
 // Schema version table
 export interface SchemaVersionTable {
-  id: number;          // Always 1
-  version: number;     // Current schema version
-  applied_at: string;  // ISO timestamp
+  id: number; // Always 1
+  version: number; // Current schema version
+  applied_at: string; // ISO timestamp
 }
 
 // User type
@@ -38,8 +38,8 @@ export interface Model {
   description?: string;
   thumbnail_path?: string;
   thumbnail_status: 'pending' | 'processing' | 'completed' | 'failed';
-  width?: number;      // model canvas width
-  height?: number;     // model canvas height
+  width?: number; // model canvas width
+  height?: number; // model canvas height
   created_at: string;
   updated_at: string;
 }
@@ -53,8 +53,8 @@ export interface ModelFile {
   mime_type: string;
   file_size: number;
   file_path: string;
-  width?: number;      // image dimensions
-  height?: number;     // image dimensions  
+  width?: number; // image dimensions
+  height?: number; // image dimensions
   is_primary_3d: 0 | 1;
   created_at: string;
 }
@@ -102,7 +102,7 @@ export interface CollectionModel {
 
 // Authentication Token
 export interface AuthToken {
-  token: string;      // UUID token
+  token: string; // UUID token
   user_id: string;
   created_at: string;
 }

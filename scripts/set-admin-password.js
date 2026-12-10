@@ -36,20 +36,27 @@ function fail(message) {
 
 const dbPath = resolveDbPath();
 if (!fs.existsSync(dbPath)) {
-  fail(`Database not found at ${dbPath}. Start SLAG3D once so it can create the schema, then retry.`);
+  fail(
+    `Database not found at ${dbPath}. Start SLAG3D once so it can create the schema, then retry.`,
+  );
 }
 
 const username = (process.env.ADMIN_USER || 'admin').trim() || 'admin';
 const password = process.argv[2] || process.env.ADMIN_PASSWORD;
 
 if (!password) {
-  fail('No password provided. Set ADMIN_PASSWORD in .env or pass a password as the first argument.');
+  fail(
+    'No password provided. Set ADMIN_PASSWORD in .env or pass a password as the first argument.',
+  );
 }
 
 const db = new Database(dbPath);
 db.pragma('busy_timeout = 5000');
 
-const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
+const userColumns = db
+  .prepare('PRAGMA table_info(users)')
+  .all()
+  .map((column) => column.name);
 if (userColumns.length === 0) {
   fail('The users table does not exist yet. Start SLAG3D once, then retry.');
 }
@@ -59,9 +66,7 @@ const hasDeletedAt = userColumns.includes('deleted_at');
 const hasUpdatedAt = userColumns.includes('updated_at');
 
 const passwordHash = bcrypt.hashSync(password, 10);
-const existing = db
-  .prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE')
-  .get(username);
+const existing = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(username);
 
 if (existing) {
   const updates = ['password_hash = ?', "role = 'admin'"];
@@ -95,7 +100,9 @@ if (existing) {
 }
 
 if (password.length < 12) {
-  console.warn('[set-admin] Warning: this password is shorter than the 12-character policy used by the UI.');
+  console.warn(
+    '[set-admin] Warning: this password is shorter than the 12-character policy used by the UI.',
+  );
 }
 
 db.close();

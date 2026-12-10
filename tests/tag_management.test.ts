@@ -43,24 +43,32 @@ async function main() {
     assert(columnNames.includes('color'), 'tags.color column is missing');
     assert(columnNames.includes('description'), 'tags.description column is missing');
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO users (id, username, password_hash, role)
       VALUES (?, ?, ?, 'user')
-    `).run('user-1', 'owner', 'not-a-real-hash');
-    db.prepare(`
+    `,
+    ).run('user-1', 'owner', 'not-a-real-hash');
+    db.prepare(
+      `
       INSERT INTO models (id, user_id, title) VALUES (?, ?, ?)
-    `).run('model-1', 'user-1', 'Tag test model');
+    `,
+    ).run('model-1', 'user-1', 'Tag test model');
 
     // Lenient sync: case-fold, whitespace→dash, dedupe, ignore empty values.
     syncModelTags('model-1', 'Voron, VORON, tool head, , ');
-    let attached = db.prepare(`
+    let attached = db
+      .prepare(
+        `
       SELECT t.name FROM tags t
       JOIN model_tags mt ON mt.tag_id = t.id
       WHERE mt.model_id = ? ORDER BY t.name
-    `).all('model-1') as Array<{ name: string }>;
+    `,
+      )
+      .all('model-1') as Array<{ name: string }>;
     assert(
       attached.map((row) => row.name).join(',') === 'tool-head,voron',
-      `Unexpected attached tags: ${attached.map((row) => row.name).join(',')}`
+      `Unexpected attached tags: ${attached.map((row) => row.name).join(',')}`,
     );
 
     // Explicit CRUD normalizes metadata and keeps unused tags visible.
@@ -74,7 +82,7 @@ async function main() {
     assert(benchy.description === 'calibration fixture', 'Description was not trimmed');
     assert(
       getTagsWithCounts().some((tag) => tag.name === 'benchy' && tag.count === 0),
-      'Unused tags must remain visible in the registry'
+      'Unused tags must remain visible in the registry',
     );
 
     const renamed = updateTag(benchy.id, {
@@ -105,18 +113,22 @@ async function main() {
     // Deleting a tag cascades to every item that used it.
     const voron = getTagsWithCounts().find((tag) => tag.name === 'voron')!;
     assert(deleteTag(voron.id), 'deleteTag reported no deletion');
-    attached = db.prepare(`
+    attached = db
+      .prepare(
+        `
       SELECT t.name FROM tags t
       JOIN model_tags mt ON mt.tag_id = t.id
       WHERE mt.model_id = ? ORDER BY t.name
-    `).all('model-1') as Array<{ name: string }>;
+    `,
+      )
+      .all('model-1') as Array<{ name: string }>;
     assert(
       attached.map((row) => row.name).join(',') === 'tool-head',
-      'Deleting a tag did not detach it from its items'
+      'Deleting a tag did not detach it from its items',
     );
     assert(
       !getTagsWithCounts().some((tag) => tag.name === 'voron'),
-      'Deleted tag still appears in the registry'
+      'Deleted tag still appears in the registry',
     );
 
     db.close();

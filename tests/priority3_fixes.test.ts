@@ -16,7 +16,10 @@ console.log('Testing Priority 3 Fixes...');
   const result = runMigrations(db);
 
   // Current schema has migrations 1, 2, 4, 5, 6 (v3 was abandoned)
-  assert(result.applied.length === 5, `Expected 5 migrations applied on fresh DB, got ${result.applied.length}`);
+  assert(
+    result.applied.length === 5,
+    `Expected 5 migrations applied on fresh DB, got ${result.applied.length}`,
+  );
   assert(result.applied.includes(1), 'Migration 1 should be applied');
   assert(result.applied.includes(2), 'Migration 2 should be applied');
   assert(result.applied.includes(4), 'Migration 4 should be applied');
@@ -24,12 +27,17 @@ console.log('Testing Priority 3 Fixes...');
   assert(result.applied.includes(6), 'Migration 6 should be applied');
   assert(Object.keys(result.errors).length === 0, 'No migration errors should occur');
 
-  const verRow = db.prepare('SELECT version FROM schema_versions WHERE id = 1').get() as { version: number };
+  const verRow = db.prepare('SELECT version FROM schema_versions WHERE id = 1').get() as {
+    version: number;
+  };
   assert(verRow.version === 6, `Schema version should be 6, got ${verRow?.version}`);
 
   // Test 2: Re-running on up-to-date database skips ALL migrations (Item 13)
   const rerun = runMigrations(db);
-  assert(rerun.applied.length === 0, `Expected 0 migrations applied on re-run, got ${rerun.applied.length}`);
+  assert(
+    rerun.applied.length === 0,
+    `Expected 0 migrations applied on re-run, got ${rerun.applied.length}`,
+  );
   assert(rerun.skipped.length === 5, `Expected 5 migrations skipped, got ${rerun.skipped.length}`);
 
   db.close();
@@ -61,16 +69,27 @@ console.log('Testing Priority 3 Fixes...');
   `);
 
   const result = runMigrations(db);
-  assert(result.applied.length === 1 && result.applied[0] === 4, 'Migration 4 should be the only applied migration');
-  assert(result.skipped.includes(1) && result.skipped.includes(2), 'Migrations 1 and 2 should be skipped');
+  assert(
+    result.applied.length === 1 && result.applied[0] === 4,
+    'Migration 4 should be the only applied migration',
+  );
+  assert(
+    result.skipped.includes(1) && result.skipped.includes(2),
+    'Migrations 1 and 2 should be skipped',
+  );
 
   // Verify deleted_at column was added to users
-  const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map(c => c.name);
+  const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map((c) => c.name);
   assert(userCols.includes('deleted_at'), 'Users table must now include deleted_at column');
 
   // Verify schema_versions was updated to 4
-  const verRow = db.prepare('SELECT version FROM schema_versions WHERE id = 1').get() as { version: number };
-  assert(verRow.version === 4, `Database schema version should be updated to 4, got ${verRow.version}`);
+  const verRow = db.prepare('SELECT version FROM schema_versions WHERE id = 1').get() as {
+    version: number;
+  };
+  assert(
+    verRow.version === 4,
+    `Database schema version should be updated to 4, got ${verRow.version}`,
+  );
 
   db.close();
   console.log('  ✓ Item 12: Existing database migration upgrade (v3 -> v4) verified');
@@ -109,14 +128,17 @@ console.log('Testing Priority 3 Fixes...');
     CREATE INDEX IF NOT EXISTS idx_collections_parent ON collections(parent_folder_id);
   `);
 
-  const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map(c => c.name);
+  const userCols = (db.prepare('PRAGMA table_info(users)').all() as any[]).map((c) => c.name);
   assert(userCols.includes('is_deleted'), 'Fallback users table must include is_deleted');
   assert(userCols.includes('deleted_at'), 'Fallback users table must include deleted_at');
 
-  const collCols = (db.prepare('PRAGMA table_info(collections)').all() as any[]).map(c => c.name);
-  assert(collCols.includes('parent_folder_id'), 'Fallback collections table must include parent_folder_id');
+  const collCols = (db.prepare('PRAGMA table_info(collections)').all() as any[]).map((c) => c.name);
+  assert(
+    collCols.includes('parent_folder_id'),
+    'Fallback collections table must include parent_folder_id',
+  );
 
-  const indexes = (db.prepare('PRAGMA index_list(collections)').all() as any[]).map(i => i.name);
+  const indexes = (db.prepare('PRAGMA index_list(collections)').all() as any[]).map((i) => i.name);
   assert(indexes.includes('idx_collections_parent'), 'Fallback collections index must exist');
 
   db.close();

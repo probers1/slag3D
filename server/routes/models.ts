@@ -43,7 +43,8 @@ router.get('/', (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
   const filter = (req.query.filter as string) || 'all'; // 'all', 'mine', 'favorites'
-  const collectionId = typeof req.query.collection_id === 'string' ? req.query.collection_id.trim() : '';
+  const collectionId =
+    typeof req.query.collection_id === 'string' ? req.query.collection_id.trim() : '';
 
   const whereClauses: string[] = [];
   const params: any[] = [];
@@ -66,7 +67,9 @@ router.get('/', (req, res) => {
 
   // Tag filter
   if (tag) {
-    joins.push('JOIN model_tags mt ON mt.model_id = m.id JOIN tags t ON t.id = mt.tag_id AND t.name = ? COLLATE NOCASE');
+    joins.push(
+      'JOIN model_tags mt ON mt.model_id = m.id JOIN tags t ON t.id = mt.tag_id AND t.name = ? COLLATE NOCASE',
+    );
     params.push(tag);
   }
 
@@ -174,24 +177,36 @@ router.post('/', uploadLimiter, uploadMiddleware.array('files', 20), async (req,
 
     const files = (req.files as Express.Multer.File[]) || [];
     if (!files || files.length === 0) {
-      return res.status(400).json({ error: 'At least one file (.stl, .3mf, .obj, .pdf, .zip, .7z) is required' });
+      return res
+        .status(400)
+        .json({ error: 'At least one file (.stl, .3mf, .obj, .pdf, .zip, .7z) is required' });
     }
 
-    const modelTitle = title && String(title).trim() ? String(title).trim() : path.parse(files[0].originalname).name;
+    const modelTitle =
+      title && String(title).trim() ? String(title).trim() : path.parse(files[0].originalname).name;
     const modelId = uuidv4();
     createdModelId = modelId;
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO models (id, user_id, title, description, thumbnail_status)
       VALUES (?, ?, ?, ?, 'pending')
-    `).run(modelId, userId, modelTitle, String(description).trim());
+    `,
+    ).run(modelId, userId, modelTitle, String(description).trim());
 
     // Extract and process files
     const processedFiles = await processModelFiles(modelId, files);
 
     // An upload with no 3D payload is a standalone document (PDF) item.
-    const has3dFile = processedFiles.some((f) => ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(path.extname(f.original_name).toLowerCase()));
-    db.prepare(`UPDATE models SET item_type = ? WHERE id = ?`).run(has3dFile ? 'model' : 'document', modelId);
+    const has3dFile = processedFiles.some((f) =>
+      ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(
+        path.extname(f.original_name).toLowerCase(),
+      ),
+    );
+    db.prepare(`UPDATE models SET item_type = ? WHERE id = ?`).run(
+      has3dFile ? 'model' : 'document',
+      modelId,
+    );
 
     // Sync tags
     if (tags) {
@@ -200,20 +215,28 @@ router.post('/', uploadLimiter, uploadMiddleware.array('files', 20), async (req,
 
     // Link to collection if specified
     if (collection_id) {
-      const coll = db.prepare('SELECT id FROM collections WHERE id = ? AND user_id = ?').get(collection_id, userId);
+      const coll = db
+        .prepare('SELECT id FROM collections WHERE id = ? AND user_id = ?')
+        .get(collection_id, userId);
       if (coll) {
-        db.prepare('INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)').run(collection_id, modelId);
+        db.prepare(
+          'INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)',
+        ).run(collection_id, modelId);
       }
     }
 
     // Retrieve complete created model info
-    const createdModel = db.prepare(`
+    const createdModel = db
+      .prepare(
+        `
       SELECT m.*, u.username as owner_username,
         (SELECT COUNT(*) FROM favorites WHERE model_id = m.id AND user_id = ?) as is_favorited
       FROM models m
       JOIN users u ON m.user_id = u.id
       WHERE m.id = ?
-    `).get(userId, modelId);
+    `,
+      )
+      .get(userId, modelId);
 
     res.status(201).json({
       model: createdModel,
@@ -259,7 +282,9 @@ router.get('/:id', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: Missing user session or token' });
   }
 
-  const model = db.prepare(`
+  const model = db
+    .prepare(
+      `
     SELECT 
       m.*, 
       u.username as owner_username,
@@ -267,34 +292,49 @@ router.get('/:id', (req, res) => {
     FROM models m
     JOIN users u ON m.user_id = u.id
     WHERE m.id = ?
-  `).get(userId, id) as any;
+  `,
+    )
+    .get(userId, id) as any;
 
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
 
   // Fetch files
-  const files = db.prepare(`
+  const files = db
+    .prepare(
+      `
     SELECT id, filename, original_name, mime_type, file_size, file_path, is_primary_3d
     FROM files
     WHERE model_id = ?
     ORDER BY is_primary_3d DESC, file_size DESC
-  `).all(id);
+  `,
+    )
+    .all(id);
 
   // Fetch tags
-  const tags = db.prepare(`
+  const tags = db
+    .prepare(
+      `
     SELECT t.name FROM tags t
     JOIN model_tags mt ON t.id = mt.tag_id
     WHERE mt.model_id = ?
     ORDER BY t.name ASC
-  `).all(id).map((t: any) => t.name);
+  `,
+    )
+    .all(id)
+    .map((t: any) => t.name);
 
   // Fetch collections
-  const collections = db.prepare(`
+  const collections = db
+    .prepare(
+      `
     SELECT c.id, c.name FROM collections c
     JOIN collection_models cm ON c.id = cm.collection_id
     WHERE cm.model_id = ? AND c.user_id = ?
-  `).all(id, userId);
+  `,
+    )
+    .all(id, userId);
 
   res.json({
     model: {
@@ -317,7 +357,8 @@ router.put('/:id', (req, res) => {
   }
   const { title, description, tags, primary_file_id } = req.body;
 
-  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as { id: string; user_id: string } | undefined;
+  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as
+    { id: string; user_id: string } | undefined;
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
@@ -329,14 +370,16 @@ router.put('/:id', (req, res) => {
   const updatedTitle = title !== undefined ? String(title).trim() : null;
   const updatedDesc = description !== undefined ? String(description).trim() : null;
 
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE models 
     SET 
       title = COALESCE(?, title),
       description = COALESCE(?, description),
       updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).run(updatedTitle, updatedDesc, id);
+  `,
+  ).run(updatedTitle, updatedDesc, id);
 
   if (tags !== undefined) {
     syncModelTags(id, tags);
@@ -344,14 +387,21 @@ router.put('/:id', (req, res) => {
 
   // Override primary 3D file if requested (PDFs are documents, never primary meshes)
   if (primary_file_id) {
-    const candidate = db.prepare(`
+    const candidate = db
+      .prepare(
+        `
       SELECT original_name FROM files WHERE id = ? AND model_id = ?
-    `).get(primary_file_id, id) as { original_name: string } | undefined;
+    `,
+      )
+      .get(primary_file_id, id) as { original_name: string } | undefined;
     if (!candidate || path.extname(candidate.original_name).toLowerCase() === '.pdf') {
       return res.status(400).json({ error: 'Only a 3D model file can be set as primary' });
     }
     db.prepare('UPDATE files SET is_primary_3d = 0 WHERE model_id = ?').run(id);
-    db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(id, primary_file_id);
+    db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(
+      id,
+      primary_file_id,
+    );
   }
 
   res.json({ message: 'Model updated successfully' });
@@ -366,7 +416,8 @@ router.delete('/:id', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: Missing user session or token' });
   }
 
-  const model = db.prepare('SELECT id, user_id, title FROM models WHERE id = ?').get(id) as { id: string; user_id: string; title: string } | undefined;
+  const model = db.prepare('SELECT id, user_id, title FROM models WHERE id = ?').get(id) as
+    { id: string; user_id: string; title: string } | undefined;
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
@@ -414,7 +465,9 @@ router.post('/:id/favorite', (req, res) => {
     return res.status(404).json({ error: 'Model not found' });
   }
 
-  const existing = db.prepare('SELECT created_at FROM favorites WHERE user_id = ? AND model_id = ?').get(userId, id);
+  const existing = db
+    .prepare('SELECT created_at FROM favorites WHERE user_id = ? AND model_id = ?')
+    .get(userId, id);
 
   if (existing) {
     db.prepare('DELETE FROM favorites WHERE user_id = ? AND model_id = ?').run(userId, id);
@@ -434,7 +487,8 @@ router.post('/:id/regenerate-thumbnail', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: Missing user session or token' });
   }
 
-  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as { id: string; user_id: string } | undefined;
+  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as
+    { id: string; user_id: string } | undefined;
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
@@ -444,9 +498,13 @@ router.post('/:id/regenerate-thumbnail', (req, res) => {
   }
 
   // Find primary 3D file, or the largest PDF for document-only items.
-  const primary = db.prepare(`
+  const primary = db
+    .prepare(
+      `
     SELECT * FROM files WHERE model_id = ? ORDER BY is_primary_3d DESC, file_size DESC LIMIT 1
-  `).get(id) as { file_path: string; original_name: string } | undefined;
+  `,
+    )
+    .get(id) as { file_path: string; original_name: string } | undefined;
 
   if (!primary) {
     return res.status(400).json({ error: 'No file found for thumbnail generation' });
@@ -458,7 +516,12 @@ router.post('/:id/regenerate-thumbnail', (req, res) => {
   enqueueThumbnailRender({
     modelId: id,
     filePath: relativeOrAbs,
-    fileType: primaryExt === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf'].includes(primaryExt) ? primaryExt as 'stl' | 'obj' | '3mf' : 'stl'),
+    fileType:
+      primaryExt === 'pdf'
+        ? 'pdf'
+        : ['stl', 'obj', '3mf'].includes(primaryExt)
+          ? (primaryExt as 'stl' | 'obj' | '3mf')
+          : 'stl',
   });
 
   res.json({ message: 'Thumbnail regeneration queued', thumbnail_status: 'pending' });
@@ -478,7 +541,8 @@ router.post('/:id/thumbnail-client', (req, res) => {
     return res.status(400).json({ error: 'Valid base64 image data is required' });
   }
 
-  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as { id: string; user_id: string } | undefined;
+  const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as
+    { id: string; user_id: string } | undefined;
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
@@ -500,11 +564,13 @@ router.post('/:id/thumbnail-client', (req, res) => {
     fs.writeFileSync(outputPath, buffer);
 
     const publicThumbPath = `/uploads/thumbnails/${id}.png`;
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE models 
       SET thumbnail_path = ?, thumbnail_status = 'completed', updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(publicThumbPath, id);
+    `,
+    ).run(publicThumbPath, id);
 
     res.json({
       message: 'Thumbnail updated from client capture',
@@ -526,7 +592,8 @@ router.post('/:id/files', uploadLimiter, uploadMiddleware.array('files', 10), as
   }
 
   try {
-    const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as { id: string; user_id: string } | undefined;
+    const model = db.prepare('SELECT id, user_id FROM models WHERE id = ?').get(id) as
+      { id: string; user_id: string } | undefined;
     if (!model) {
       return res.status(404).json({ error: 'Model not found' });
     }
@@ -540,22 +607,28 @@ router.post('/:id/files', uploadLimiter, uploadMiddleware.array('files', 10), as
     const processedFiles = await processModelFiles(id, files, { isSupplementary: true });
 
     // Recalculate primary 3D file for the entire model
-    const new3dFiles = processedFiles.filter((f) => ['.stl', '.3mf', '.obj'].includes(path.extname(f.original_name).toLowerCase()));
+    const new3dFiles = processedFiles.filter((f) =>
+      ['.stl', '.3mf', '.obj'].includes(path.extname(f.original_name).toLowerCase()),
+    );
     if (new3dFiles.length > 0) {
       new3dFiles.sort((a, b) => b.file_size - a.file_size);
       const largestNew = new3dFiles[0];
 
-      const currentPrimary = db.prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1').get(id) as
-        | { id: string; file_size: number }
-        | undefined;
+      const currentPrimary = db
+        .prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1')
+        .get(id) as { id: string; file_size: number } | undefined;
 
       if (!currentPrimary || largestNew.file_size > currentPrimary.file_size) {
         db.prepare('UPDATE files SET is_primary_3d = 0 WHERE model_id = ?').run(id);
-        db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(id, largestNew.id);
+        db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(
+          id,
+          largestNew.id,
+        );
         largestNew.is_primary_3d = 1;
 
         // Re-queue thumbnail render for the newly designated primary 3D file
-        const primaryExt = path.extname(largestNew.original_name).toLowerCase().replace('.', '') as 'stl' | 'obj' | '3mf';
+        const primaryExt = path.extname(largestNew.original_name).toLowerCase().replace('.', '') as
+          'stl' | 'obj' | '3mf';
         const relativeOrAbs = resolveUploadsPath(largestNew.file_path);
         enqueueThumbnailRender({
           modelId: id,
@@ -584,9 +657,9 @@ router.delete('/:id/files/:fileId', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized: Missing user session or token' });
   }
 
-  const model = db.prepare('SELECT id, user_id, title, item_type FROM models WHERE id = ?').get(id) as
-    | { id: string; user_id: string; title: string; item_type: string }
-    | undefined;
+  const model = db
+    .prepare('SELECT id, user_id, title, item_type FROM models WHERE id = ?')
+    .get(id) as { id: string; user_id: string; title: string; item_type: string } | undefined;
   if (!model) {
     return res.status(404).json({ error: 'Model not found' });
   }
@@ -596,7 +669,13 @@ router.delete('/:id/files/:fileId', (req, res) => {
 
   // Find the file
   const file = db.prepare('SELECT * FROM files WHERE id = ? AND model_id = ?').get(fileId, id) as
-    | { id: string; file_path: string; original_name: string; is_primary_3d: number; mime_type: string }
+    | {
+        id: string;
+        file_path: string;
+        original_name: string;
+        is_primary_3d: number;
+        mime_type: string;
+      }
     | undefined;
   if (!file) {
     return res.status(404).json({ error: 'File not found' });
@@ -625,7 +704,7 @@ router.delete('/:id/files/:fileId', (req, res) => {
     is_primary_3d: number;
     mime_type: string;
     file_size: number;
-  }>;;
+  }>;
 
   if (remainingFiles.length === 0) {
     // Last file deleted → delete the entire model
@@ -652,8 +731,11 @@ router.delete('/:id/files/:fileId', (req, res) => {
 
   // Some files remain — update item_type and primary if needed
   // Helper: check if extension is a 3D model payload
-  const is3DModel = (e: string) => ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(e);
-  const has3DFile = remainingFiles.some((f) => is3DModel(path.extname(f.original_name).toLowerCase()));
+  const is3DModel = (e: string) =>
+    ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp'].includes(e);
+  const has3DFile = remainingFiles.some((f) =>
+    is3DModel(path.extname(f.original_name).toLowerCase()),
+  );
 
   // Reassign primary 3D file if we deleted the old primary
   if (isPrimary && has3DFile) {
@@ -664,7 +746,8 @@ router.delete('/:id/files/:fileId', (req, res) => {
       db.prepare('UPDATE files SET is_primary_3d = 0 WHERE model_id = ?').run(id);
       db.prepare('UPDATE files SET is_primary_3d = 1 WHERE id = ?').run(newPrimary.id);
       // Re-queue thumbnail render
-      const primaryExt = path.extname(newPrimary.original_name).toLowerCase().replace('.', '') as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step';
+      const primaryExt = path.extname(newPrimary.original_name).toLowerCase().replace('.', '') as
+        'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step';
       const relativeOrAbs = resolveUploadsPath(newPrimary.file_path);
       enqueueThumbnailRender({
         modelId: id,
@@ -677,7 +760,10 @@ router.delete('/:id/files/:fileId', (req, res) => {
   // Update item_type if needed
   const newItemType = has3DFile ? 'model' : 'document';
   if (model.item_type !== newItemType) {
-    db.prepare('UPDATE models SET item_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newItemType, id);
+    db.prepare('UPDATE models SET item_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+      newItemType,
+      id,
+    );
     // Clear thumbnail for document-only models
     if (newItemType === 'document') {
       const thumbPath = path.join(THUMBNAILS_DIR, `${id}.png`);
@@ -686,10 +772,16 @@ router.delete('/:id/files/:fileId', (req, res) => {
           fs.unlinkSync(thumbPath);
         }
       } catch {}
-      db.prepare('UPDATE models SET thumbnail_path = NULL, thumbnail_status = \'pending\' WHERE id = ?').run(id);
+      db.prepare(
+        "UPDATE models SET thumbnail_path = NULL, thumbnail_status = 'pending' WHERE id = ?",
+      ).run(id);
     }
   }
 
-  res.json({ message: 'File deleted successfully', remaining_files: remainingFiles.length, item_type: newItemType });
+  res.json({
+    message: 'File deleted successfully',
+    remaining_files: remainingFiles.length,
+    item_type: newItemType,
+  });
 });
 export default router;

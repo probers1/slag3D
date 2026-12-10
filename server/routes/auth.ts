@@ -38,10 +38,9 @@ const authLogoutLimiter = rateLimit({
  * Token lifetime configuration (in seconds)
  */
 const TOKEN_CONFIG = {
-  ACCESS_EXPIRES_IN: '1h',     // Short-lived access token
-  REFRESH_EXPIRES_IN: '7d',    // Long-lived refresh token
+  ACCESS_EXPIRES_IN: '1h', // Short-lived access token
+  REFRESH_EXPIRES_IN: '7d', // Long-lived refresh token
 };
-
 
 /**
  * Hash a refresh token before storing it. The raw token is never persisted,
@@ -64,20 +63,30 @@ function generateAccessToken(payload: { userId: string; username: string; role: 
  */
 function generateRefreshToken(userId: string): string {
   const random = crypto.randomBytes(32).toString('hex');
-  const token = jwt.sign({ data: `${random}:${userId}` }, REFRESH_TOKEN_SECRET, { expiresIn: TOKEN_CONFIG.REFRESH_EXPIRES_IN } as SignOptions);
-  
+  const token = jwt.sign({ data: `${random}:${userId}` }, REFRESH_TOKEN_SECRET, {
+    expiresIn: TOKEN_CONFIG.REFRESH_EXPIRES_IN,
+  } as SignOptions);
+
   // Always update auth_tokens on refresh - implements token rotation
   try {
     // Remove any existing tokens for this user and insert fresh rotated token
     db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').run(userId);
-    db.prepare('INSERT INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(token), userId);
-    console.log(`[AUTH] Refresh token issued and old tokens rotated for ${userId.substring(0, 6)}...`);
+    db.prepare('INSERT INTO auth_tokens (token, user_id) VALUES (?, ?)').run(
+      hashToken(token),
+      userId,
+    );
+    console.log(
+      `[AUTH] Refresh token issued and old tokens rotated for ${userId.substring(0, 6)}...`,
+    );
     return token;
   } catch (err) {
     console.error('[AUTH] Failed to store/rotate refresh token:', err);
     // Still attempt to store even if update fails - avoid lockout
     try {
-      db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(token), userId);
+      db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(
+        hashToken(token),
+        userId,
+      );
     } catch (_e) {
       console.error('[AUTH] Final fallback for refresh token storage failed');
     }
@@ -92,9 +101,12 @@ router.post('/login', authLimiter, (req, res) => {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  const user = db.prepare('SELECT id, username, password_hash, role FROM users WHERE username = ? COLLATE NOCASE AND (is_deleted = 0 OR is_deleted IS NULL)').get(username) as
-    | { id: string; username: string; password_hash: string; role: 'admin' | 'user' }
-    | undefined;
+  const user = db
+    .prepare(
+      'SELECT id, username, password_hash, role FROM users WHERE username = ? COLLATE NOCASE AND (is_deleted = 0 OR is_deleted IS NULL)',
+    )
+    .get(username) as
+    { id: string; username: string; password_hash: string; role: 'admin' | 'user' } | undefined;
 
   if (!user) {
     return res.status(401).json({ error: 'Invalid username or password' });
@@ -106,23 +118,32 @@ router.post('/login', authLimiter, (req, res) => {
   }
 
   // Generate both access and refresh tokens with automatic rotation
-  const accessToken = generateAccessToken({ userId: user.id, username: user.username, role: user.role });
+  const accessToken = generateAccessToken({
+    userId: user.id,
+    username: user.username,
+    role: user.role,
+  });
   const refreshToken = generateRefreshToken(user.id);
   // Store in session for cookie‑based auth
   req.session.userId = user.id;
   req.session.username = user.username;
   req.session.userRole = user.role;
-  
+
   try {
-    db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(hashToken(refreshToken), user.id);
-    console.log(`[AUTH] Access token issued for ${user.username} (expires in 1h), refresh token stored (7d lifetime, auto-rotated)`);
+    db.prepare('INSERT OR REPLACE INTO auth_tokens (token, user_id) VALUES (?, ?)').run(
+      hashToken(refreshToken),
+      user.id,
+    );
+    console.log(
+      `[AUTH] Access token issued for ${user.username} (expires in 1h), refresh token stored (7d lifetime, auto-rotated)`,
+    );
   } catch (err) {
     console.error('[AUTH] Failed to store refresh token:', err);
   }
 
   // 1.3 CSRF FIX: Issue double-submit CSRF token cookie
   const csrfToken = crypto.randomBytes(32).toString('hex');
-  
+
   res.cookie('slag3d_csrf_token', csrfToken, {
     httpOnly: true,
     secure: req.secure,
@@ -149,9 +170,9 @@ router.post('/refresh', authRefreshLimiter, (req, res) => {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Missing or invalid Authorization header' });
   }
-  
+
   const refreshToken = authHeader.substring(7).trim();
-  
+
   let userId: string | null;
   let user: { username: string; role: 'admin' | 'user' } | undefined;
   try {
@@ -159,43 +180,48 @@ router.post('/refresh', authRefreshLimiter, (req, res) => {
     const decoded = jwt.verify(refreshToken, REFRESH_TOKEN_SECRET) as unknown as { data: string };
     const [_, storedUserId] = decoded.data.split(':');
     userId = storedUserId || null;
-    
+
     if (!userId) {
       return res.status(401).json({ error: 'Invalid refresh token' });
     }
-    
+
     // Check if this user still has a valid refresh token in DB (rotation check)
-    const storedRefresh = db.prepare('SELECT token FROM auth_tokens WHERE user_id = ?').get(userId) as { token: string } | undefined;
+    const storedRefresh = db
+      .prepare('SELECT token FROM auth_tokens WHERE user_id = ?')
+      .get(userId) as { token: string } | undefined;
     if (!storedRefresh || storedRefresh.token !== hashToken(refreshToken)) {
       console.log(`[AUTH] Refresh token mismatch or missing for user ${userId}`);
       return res.status(401).json({ error: 'Refresh token not found or expired' });
     }
-    
+
     // Load real user data for token generation (ensure user is not soft-deleted)
-    user = db.prepare('SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)').get(userId) as { username: string; role: 'admin' | 'user' } | undefined;
+    user = db
+      .prepare(
+        'SELECT username, role FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+      )
+      .get(userId) as { username: string; role: 'admin' | 'user' } | undefined;
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
     }
-    
   } catch (err: any) {
     console.error('[AUTH] Token verification failed:', err.message);
     return res.status(401).json({ error: 'Invalid refresh token' });
   }
-  
+
   // Generate new access and refresh tokens (rotation - issue #1.4 fix)
   const newAccessToken = generateAccessToken({ userId, username: user.username, role: user.role });
   const newRefreshToken = generateRefreshToken(userId); // This auto-rotates old token
-  
+
   // Issue double-submit CSRF cookie for refresh session too
   const csrfToken = crypto.randomBytes(32).toString('hex');
-  
+
   res.cookie('slag3d_csrf_token', csrfToken, {
     httpOnly: true,
     secure: req.secure,
     sameSite: 'strict',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
-  
+
   res.json({
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
@@ -207,7 +233,7 @@ router.post('/refresh', authRefreshLimiter, (req, res) => {
 // POST /api/auth/logout — Invalidate token and clear session + CSRF cookie
 router.post('/logout', authLogoutLimiter, (req, res) => {
   let token: string | undefined;
-  
+
   // Extract token from headers
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -233,7 +259,7 @@ router.post('/logout', authLogoutLimiter, (req, res) => {
 
   // Clear CSRF cookie if it exists
   res.clearCookie('slag3d_csrf_token');
-  
+
   // 2. Destroy session
   req.session.destroy((err) => {
     if (err) {
@@ -242,7 +268,7 @@ router.post('/logout', authLogoutLimiter, (req, res) => {
 
     // 3. Clear the session cookie (Crucial step)
     res.clearCookie('connect.sid');
-    
+
     // Always return success to the client, regardless of session destruction error
     res.status(200).json({ message: 'Successfully logged out' });
   });
@@ -267,7 +293,7 @@ function getCookie(req: Request, name: string): string | undefined {
 router.get('/csrf-token', (req, res) => {
   // Get or generate CSRF token
   let csrfToken = getCookie(req, 'slag3d_csrf_token');
-  
+
   if (!csrfToken) {
     // Generate new one if missing
     csrfToken = crypto.randomBytes(32).toString('hex');
@@ -279,9 +305,9 @@ router.get('/csrf-token', (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
-  
-  res.json({ 
-    csrfToken, 
+
+  res.json({
+    csrfToken,
     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   });
 });
@@ -293,7 +319,12 @@ router.put('/change-password', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Current password and new password are required' });
   }
   if (!validatePasswordStrength(newPassword)) {
-    return res.status(400).json({ error: 'New password must be at least 12 characters, include one uppercase letter and one number' });
+    return res
+      .status(400)
+      .json({
+        error:
+          'New password must be at least 12 characters, include one uppercase letter and one number',
+      });
   }
 
   // Verify current password (timing-attack safe)
@@ -303,19 +334,18 @@ router.put('/change-password', requireAuth, (req, res) => {
   }
 
   const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(userId) as
-    | { id: string; password_hash: string }
-    | undefined;
+    { id: string; password_hash: string } | undefined;
 
   if (!user || !bcrypt.compareSync(currentPassword, user.password_hash)) {
     return res.status(400).json({ error: 'Current password is incorrect' });
   }
 
   const newHash = bcrypt.hashSync(newPassword, 10);
-  
+
   // Update password AND invalidate all auth tokens (security best practice)
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, userId);
   db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').run(userId);
-  
+
   console.log(`[AUTH] Password changed for ${userId}. All previous tokens invalidated.`);
 
   res.json({ message: 'Password updated successfully' });
@@ -325,7 +355,7 @@ router.put('/change-password', requireAuth, (req, res) => {
 router.get('/me', (req, res) => {
   // Try to get from session store first
   let userId = req.session.userId;
-  
+
   // If session doesn't have userId, fall back to resolved JWT token from middleware
   if (!userId) {
     console.log('[SLAG3D GET /api/auth/me] No session userId, checking resolved JWT token...');
@@ -340,9 +370,12 @@ router.get('/me', (req, res) => {
     return res.json({ user: null });
   }
 
-  const user = db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)').get(userId) as
-    | { id: string; username: string; role: 'admin' | 'user'; created_at: string }
-    | undefined;
+  const user = db
+    .prepare(
+      'SELECT id, username, role, created_at FROM users WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)',
+    )
+    .get(userId) as
+    { id: string; username: string; role: 'admin' | 'user'; created_at: string } | undefined;
 
   if (!user) {
     if (req.session && req.session.destroy) {

@@ -50,7 +50,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, onClose 
         onLoginSuccess(data.user);
         if (onClose) onClose();
       }, 100);
-
     } catch (err: any) {
       setError(err.message);
     } finally {

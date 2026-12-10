@@ -30,19 +30,29 @@ console.log('Testing Priority 1 Fixes...');
 
   db.prepare('INSERT INTO users VALUES (?, ?)').run(userId, 'testuser');
   db.prepare('INSERT INTO models VALUES (?, ?, ?)').run(modelId, userId, 'Test Model');
-  db.prepare('INSERT INTO collections VALUES (?, ?, ?)').run(collectionId, userId, 'Test Collection');
+  db.prepare('INSERT INTO collections VALUES (?, ?, ?)').run(
+    collectionId,
+    userId,
+    'Test Collection',
+  );
 
   const addModelToCollectionTx = db.transaction((cId: string, mId: string, uId: string) => {
-    const coll = db.prepare('SELECT id FROM collections WHERE id = ? AND user_id = ?').get(cId, uId);
+    const coll = db
+      .prepare('SELECT id FROM collections WHERE id = ? AND user_id = ?')
+      .get(cId, uId);
     if (!coll) throw new Error('Collection not found');
     const model = db.prepare('SELECT id FROM models WHERE id = ?').get(mId);
     if (!model) throw new Error('Model not found');
-    db.prepare('INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)').run(cId, mId);
+    db.prepare(
+      'INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)',
+    ).run(cId, mId);
   });
 
   // Verify successful execution and insertion
   addModelToCollectionTx(collectionId, modelId, userId);
-  const row = db.prepare('SELECT * FROM collection_models WHERE collection_id = ? AND model_id = ?').get(collectionId, modelId);
+  const row = db
+    .prepare('SELECT * FROM collection_models WHERE collection_id = ? AND model_id = ?')
+    .get(collectionId, modelId);
   assert(!!row, 'Model should be inserted into collection_models table');
 
   // Verify unauthorized user throws
@@ -68,11 +78,19 @@ console.log('Testing Priority 1 Fixes...');
 
   const userId = uuidv4();
   db.prepare('INSERT INTO users (id, username) VALUES (?, ?)').run(userId, 'target');
-  db.prepare('INSERT INTO models (id, user_id, title) VALUES (?, ?, ?)').run(uuidv4(), userId, 'Model 1');
+  db.prepare('INSERT INTO models (id, user_id, title) VALUES (?, ?, ?)').run(
+    uuidv4(),
+    userId,
+    'Model 1',
+  );
 
   // Perform soft delete
-  db.prepare('UPDATE users SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP WHERE id = ?').run(userId);
-  const user = db.prepare('SELECT is_deleted, deleted_at FROM users WHERE id = ?').get(userId) as any;
+  db.prepare('UPDATE users SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+    userId,
+  );
+  const user = db
+    .prepare('SELECT is_deleted, deleted_at FROM users WHERE id = ?')
+    .get(userId) as any;
   assert(user.is_deleted === 1, 'User is_deleted should be 1');
   assert(user.deleted_at !== null, 'User deleted_at should be populated');
 
@@ -100,10 +118,22 @@ console.log('Testing Priority 1 Fixes...');
     return undefined;
   }
 
-  assert(getCookie(undefined, 'slag3d_csrf_token') === undefined, 'Should return undefined for undefined header');
-  assert(getCookie('foo=bar; slag3d_csrf_token=abc123xyz; other=1', 'slag3d_csrf_token') === 'abc123xyz', 'Should extract token from middle');
-  assert(getCookie('slag3d_csrf_token=token_only', 'slag3d_csrf_token') === 'token_only', 'Should extract single cookie');
-  assert(getCookie('foo=bar; other=1', 'slag3d_csrf_token') === undefined, 'Should return undefined if missing');
+  assert(
+    getCookie(undefined, 'slag3d_csrf_token') === undefined,
+    'Should return undefined for undefined header',
+  );
+  assert(
+    getCookie('foo=bar; slag3d_csrf_token=abc123xyz; other=1', 'slag3d_csrf_token') === 'abc123xyz',
+    'Should extract token from middle',
+  );
+  assert(
+    getCookie('slag3d_csrf_token=token_only', 'slag3d_csrf_token') === 'token_only',
+    'Should extract single cookie',
+  );
+  assert(
+    getCookie('foo=bar; other=1', 'slag3d_csrf_token') === undefined,
+    'Should return undefined if missing',
+  );
 
   console.log('  ✓ Item 3: Cookie extraction helper verified');
 }
@@ -131,10 +161,14 @@ console.log('Testing Priority 1 Fixes...');
   // Upload smaller supplementary file (2MB, should remain is_primary_3d = 0)
   db.prepare('INSERT INTO files VALUES (?, ?, ?, ?)').run(file2Id, modelId, 2000, 0);
 
-  const currentPrimary1 = db.prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1').get(modelId) as any;
+  const currentPrimary1 = db
+    .prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1')
+    .get(modelId) as any;
   assert(currentPrimary1.id === file1Id, 'Primary should remain file1');
 
-  const countPrimary1 = db.prepare('SELECT COUNT(*) as cnt FROM files WHERE model_id = ? AND is_primary_3d = 1').get(modelId) as any;
+  const countPrimary1 = db
+    .prepare('SELECT COUNT(*) as cnt FROM files WHERE model_id = ? AND is_primary_3d = 1')
+    .get(modelId) as any;
   assert(countPrimary1.cnt === 1, 'Exactly one primary file must exist');
 
   // Upload larger supplementary file (25MB, should become primary)
@@ -143,13 +177,20 @@ console.log('Testing Priority 1 Fixes...');
 
   if (largestNew.file_size > currentPrimary1.file_size) {
     db.prepare('UPDATE files SET is_primary_3d = 0 WHERE model_id = ?').run(modelId);
-    db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(modelId, largestNew.id);
+    db.prepare('UPDATE files SET is_primary_3d = 1 WHERE model_id = ? AND id = ?').run(
+      modelId,
+      largestNew.id,
+    );
   }
 
-  const currentPrimary2 = db.prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1').get(modelId) as any;
+  const currentPrimary2 = db
+    .prepare('SELECT id, file_size FROM files WHERE model_id = ? AND is_primary_3d = 1')
+    .get(modelId) as any;
   assert(currentPrimary2.id === file3Id, 'Primary should now be file3');
 
-  const countPrimary2 = db.prepare('SELECT COUNT(*) as cnt FROM files WHERE model_id = ? AND is_primary_3d = 1').get(modelId) as any;
+  const countPrimary2 = db
+    .prepare('SELECT COUNT(*) as cnt FROM files WHERE model_id = ? AND is_primary_3d = 1')
+    .get(modelId) as any;
   assert(countPrimary2.cnt === 1, 'Exactly one primary file must exist after promotion');
 
   db.close();

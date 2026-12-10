@@ -38,7 +38,7 @@ async function main() {
     // Generate a real PDF with visible page-one content.
     const genPage = await browser.newPage();
     await genPage.setContent(
-      '<html><body style="font-family:sans-serif"><h1>SLAG3D PDF thumbnail test</h1><p>Page one content.</p></body></html>'
+      '<html><body style="font-family:sans-serif"><h1>SLAG3D PDF thumbnail test</h1><p>Page one content.</p></body></html>',
     );
     const pdfPath = path.join(tmp, 'sample.pdf');
     fs.writeFileSync(pdfPath, await genPage.pdf({ format: 'A4' }));
@@ -48,7 +48,7 @@ async function main() {
     const publicPath = await renderModelThumbnail({ modelId, filePath: pdfPath, fileType: 'pdf' });
     assert(
       publicPath === `/uploads/thumbnails/${modelId}.png`,
-      `Unexpected thumbnail path: ${publicPath}`
+      `Unexpected thumbnail path: ${publicPath}`,
     );
 
     const pngPath = path.join(tmp, 'thumbnails', `${modelId}.png`);
@@ -56,7 +56,7 @@ async function main() {
     const png = fs.readFileSync(pngPath);
     assert(
       png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-      'Thumbnail is not a PNG'
+      'Thumbnail is not a PNG',
     );
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20);
@@ -80,17 +80,25 @@ async function main() {
       return dark;
     });
     await imgPage.close();
-    assert(darkPixels > 200, `Expected rendered page content, found ${darkPixels} non-white pixels`);
+    assert(
+      darkPixels > 200,
+      `Expected rendered page content, found ${darkPixels} non-white pixels`,
+    );
 
     console.log(`512x512 PNG with ${darkPixels} non-white pixels`);
     console.log('All PDF thumbnail tests passed.');
   } finally {
     if (browser) {
-      try { await browser.close(); } catch {}
+      try {
+        await browser.close();
+      } catch {}
     }
     // renderModelThumbnail now uses a shared Chromium instance; close it so
     // the test process can exit.
-    try { const { closeThumbnailBrowser } = await import('../lib/thumbnail.ts'); await closeThumbnailBrowser(); } catch {}
+    try {
+      const { closeThumbnailBrowser } = await import('../lib/thumbnail.ts');
+      await closeThumbnailBrowser();
+    } catch {}
     if (previousUploadsDir === undefined) delete process.env.UPLOADS_DIR;
     else process.env.UPLOADS_DIR = previousUploadsDir;
     fs.rmSync(tmp, { recursive: true, force: true });

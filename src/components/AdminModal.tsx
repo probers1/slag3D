@@ -1,5 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, UserPlus, Key, Trash2, X, AlertCircle, Check, Download, Upload, DatabaseBackup, Folder } from 'lucide-react';
+import {
+  Shield,
+  UserPlus,
+  Key,
+  Trash2,
+  X,
+  AlertCircle,
+  Check,
+  Download,
+  Upload,
+  DatabaseBackup,
+  Folder,
+} from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
 import { User, CollectionItem } from '../types';
 import { apiFetch } from '../utils/api';
@@ -202,10 +214,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
       setError(err.message);
     } finally {
       setRestoring(false);
-      if (folderInputRef.current) folderInputRef.current.value = ''
+      if (folderInputRef.current) folderInputRef.current.value = '';
     }
   };
-
 
   const handleFolderImport = async () => {
     const files = selectedFiles;
@@ -250,284 +261,289 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
     }
   };
 
-
   return (
     <ErrorBoundary>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
         <div className="bg-[#18181e] border border-[#2d2d38] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto flex flex-col shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#262632]">
-          <div className="flex items-center gap-2.5">
-            <Shield className="w-5 h-5 text-amber-400" />
-            <h2 className="text-base font-bold text-white">Administrator Control Panel</h2>
-          </div>
-          <button onClick={onClose} className="p-1.5 text-neutral-400 hover:text-white rounded-lg">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Feedback banners */}
-        {error && (
-          <div className="mx-6 mt-4 p-3 bg-red-950/40 border border-red-800/60 rounded-xl text-xs text-red-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-        {success && (
-          <div className="mx-6 mt-4 p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{success}</span>
-          </div>
-        )}
-
-        <div className="p-6 flex flex-col gap-6">
-          {/* Create User Section */}
-          <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
-            <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-3">
-              <UserPlus className="w-4 h-4 text-blue-400" />
-              Provision New User Account
-            </h3>
-            <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <input
-                type="text"
-                placeholder="Username (e.g. maker2)"
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                required
-                className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
-              />
-              <input
-                type="password"
-                autoComplete="new-password"
-                placeholder="Temporary Password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
-              />
-              <select
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as 'user' | 'admin')}
-                className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="user">User (Standard)</option>
-                <option value="admin">Administrator</option>
-              </select>
-              <button
-                type="submit"
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
-              >
-                Create Account
-              </button>
-            </form>
+          {/* Header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[#262632]">
+            <div className="flex items-center gap-2.5">
+              <Shield className="w-5 h-5 text-amber-400" />
+              <h2 className="text-base font-bold text-white">Administrator Control Panel</h2>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-1.5 text-neutral-400 hover:text-white rounded-lg"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* User Accounts Table */}
-          <div>
-            <h3 className="text-xs font-bold text-neutral-300 mb-2">Registered Accounts ({users.length})</h3>
-            <div className="border border-[#2a2a36] rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#1c1c24] text-neutral-400 font-semibold border-b border-[#2a2a36]">
-                  <tr>
-                    <th className="py-2.5 px-4">Username</th>
-                    <th className="py-2.5 px-4">Role</th>
-                    <th className="py-2.5 px-4">Created Date</th>
-                    <th className="py-2.5 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#242430]">
-                  {loading ? (
+          {/* Feedback banners */}
+          {error && (
+            <div className="mx-6 mt-4 p-3 bg-red-950/40 border border-red-800/60 rounded-xl text-xs text-red-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          {success && (
+            <div className="mx-6 mt-4 p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
+              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{success}</span>
+            </div>
+          )}
+
+          <div className="p-6 flex flex-col gap-6">
+            {/* Create User Section */}
+            <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
+              <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-3">
+                <UserPlus className="w-4 h-4 text-blue-400" />
+                Provision New User Account
+              </h3>
+              <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  placeholder="Username (e.g. maker2)"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  required
+                  className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Temporary Password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as 'user' | 'admin')}
+                  className="bg-[#141417] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="user">User (Standard)</option>
+                  <option value="admin">Administrator</option>
+                </select>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
+                >
+                  Create Account
+                </button>
+              </form>
+            </div>
+
+            {/* User Accounts Table */}
+            <div>
+              <h3 className="text-xs font-bold text-neutral-300 mb-2">
+                Registered Accounts ({users.length})
+              </h3>
+              <div className="border border-[#2a2a36] rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#1c1c24] text-neutral-400 font-semibold border-b border-[#2a2a36]">
                     <tr>
-                      <td colSpan={4} className="py-4 text-center text-neutral-500">
-                        Loading accounts...
-                      </td>
+                      <th className="py-2.5 px-4">Username</th>
+                      <th className="py-2.5 px-4">Role</th>
+                      <th className="py-2.5 px-4">Created Date</th>
+                      <th className="py-2.5 px-4 text-right">Actions</th>
                     </tr>
-                  ) : users.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-4 text-center text-neutral-500">
-                        No users registered.
-                      </td>
-                    </tr>
-                  ) : (
-                    users.map((u) => (
-                      <tr key={u.id} className="hover:bg-[#1f1f27] transition-colors">
-                        <td className="py-3 px-4 font-medium text-white flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold text-[10px]">
-                            {u.username.charAt(0).toUpperCase()}
-                          </span>
-                          <span>{u.username}</span>
-                          {u.id === currentUserId && (
-                            <span className="text-[10px] text-neutral-500 font-mono">(You)</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                              u.role === 'admin'
-                                ? 'bg-amber-950/60 text-amber-300 border border-amber-800/50'
-                                : 'bg-[#252530] text-neutral-300'
-                            }`}
-                          >
-                            {u.role}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-neutral-400 font-mono text-[11px]">
-                          {u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            {resetTargetId === u.id ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="password"
-                                  autoComplete="new-password"
-                                  placeholder="New password"
-                                  value={resetPasswordVal}
-                                  onChange={(e) => setResetPasswordVal(e.target.value)}
-                                  className="bg-[#121214] border border-amber-500 rounded px-2 py-1 text-white text-xs outline-none w-32"
-                                  autoFocus
-                                />
-                                <button
-                                  onClick={() => handleResetPassword(u.id)}
-                                  className="px-2 py-1 bg-amber-600 text-white rounded text-[10px] font-medium"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setResetTargetId(null);
-                                    setResetPasswordVal('');
-                                  }}
-                                  className="px-2 py-1 text-neutral-400 text-[10px]"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setResetTargetId(u.id);
-                                  setResetPasswordVal('');
-                                }}
-                                title="Reset user password"
-                                className="p-1.5 text-neutral-400 hover:text-amber-400 hover:bg-black/30 rounded transition-colors"
-                              >
-                                <Key className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-
-                            {u.id !== currentUserId && (
-                              <button
-                                onClick={() => handleDeleteUser(u.id, u.username)}
-                                title="Delete user"
-                                className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-black/30 rounded transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#242430]">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-neutral-500">
+                          Loading accounts...
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    ) : users.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-neutral-500">
+                          No users registered.
+                        </td>
+                      </tr>
+                    ) : (
+                      users.map((u) => (
+                        <tr key={u.id} className="hover:bg-[#1f1f27] transition-colors">
+                          <td className="py-3 px-4 font-medium text-white flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-full bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold text-[10px]">
+                              {u.username.charAt(0).toUpperCase()}
+                            </span>
+                            <span>{u.username}</span>
+                            {u.id === currentUserId && (
+                              <span className="text-[10px] text-neutral-500 font-mono">(You)</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                                u.role === 'admin'
+                                  ? 'bg-amber-950/60 text-amber-300 border border-amber-800/50'
+                                  : 'bg-[#252530] text-neutral-300'
+                              }`}
+                            >
+                              {u.role}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-neutral-400 font-mono text-[11px]">
+                            {u.created_at ? new Date(u.created_at).toLocaleDateString() : '—'}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {resetTargetId === u.id ? (
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="password"
+                                    autoComplete="new-password"
+                                    placeholder="New password"
+                                    value={resetPasswordVal}
+                                    onChange={(e) => setResetPasswordVal(e.target.value)}
+                                    className="bg-[#121214] border border-amber-500 rounded px-2 py-1 text-white text-xs outline-none w-32"
+                                    autoFocus
+                                  />
+                                  <button
+                                    onClick={() => handleResetPassword(u.id)}
+                                    className="px-2 py-1 bg-amber-600 text-white rounded text-[10px] font-medium"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setResetTargetId(null);
+                                      setResetPasswordVal('');
+                                    }}
+                                    className="px-2 py-1 text-neutral-400 text-[10px]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setResetTargetId(u.id);
+                                    setResetPasswordVal('');
+                                  }}
+                                  title="Reset user password"
+                                  className="p-1.5 text-neutral-400 hover:text-amber-400 hover:bg-black/30 rounded transition-colors"
+                                >
+                                  <Key className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-          {/* Backup & Restore Section */}
-          <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
-            <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
-              <DatabaseBackup className="w-4 h-4 text-purple-400" />
-              Backup &amp; Restore
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Download Backup */}
-              <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
-                <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
-                  <Download className="w-3.5 h-3.5 text-blue-400" />
-                  Download Full Backup
-                </h4>
-                <p className="text-xs text-neutral-400 mb-3">
-                  Creates a complete backup including database, all models, files, and thumbnails.
-                  May take a moment for large vaults.
-                </p>
-                <button
-                  onClick={handleDownloadBackup}
-                  disabled={downloading}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {downloading ? 'Preparing backup…' : 'Download Backup'}
-                </button>
+                              {u.id !== currentUserId && (
+                                <button
+                                  onClick={() => handleDeleteUser(u.id, u.username)}
+                                  title="Delete user"
+                                  className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-black/30 rounded transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
+            </div>
 
-              {/* Restore Backup */}
-              <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
-                <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
-                  <Upload className="w-3.5 h-3.5 text-amber-400" />
-                  Restore from Backup
-                </h4>
-                <p className="text-xs text-red-300/90 mb-3">
-                  <strong>Warning:</strong> This will replace ALL current data (models, users, tags, files) with the backup contents. This action cannot be undone.
-                </p>
-                <input
-                  type="file"
-                  accept=".zip"
-ref={fileInputRef}
-                  onChange={(e) => {
-                    setSelectedFile(e.target.files?.[0] || null);
-                  }}
-                  className="bg-[#121214] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full mb-2"
-                  style={{ colorScheme: 'dark' }}
-                />
-                <button
-                  onClick={handleRestore}
-                  disabled={restoring || !selectedFile}
-                  className="w-full px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
-                >
-                  {restoring ? 'Restoring...' : 'Restore Backup'}
-                </button>
+            {/* Backup & Restore Section */}
+            <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
+              <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
+                <DatabaseBackup className="w-4 h-4 text-purple-400" />
+                Backup &amp; Restore
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Download Backup */}
+                <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
+                  <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+                    <Download className="w-3.5 h-3.5 text-blue-400" />
+                    Download Full Backup
+                  </h4>
+                  <p className="text-xs text-neutral-400 mb-3">
+                    Creates a complete backup including database, all models, files, and thumbnails.
+                    May take a moment for large vaults.
+                  </p>
+                  <button
+                    onClick={handleDownloadBackup}
+                    disabled={downloading}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {downloading ? 'Preparing backup…' : 'Download Backup'}
+                  </button>
+                </div>
+
+                {/* Restore Backup */}
+                <div className="bg-[#18181e] border border-[#2a2a36] rounded-lg p-4">
+                  <h4 className="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+                    <Upload className="w-3.5 h-3.5 text-amber-400" />
+                    Restore from Backup
+                  </h4>
+                  <p className="text-xs text-red-300/90 mb-3">
+                    <strong>Warning:</strong> This will replace ALL current data (models, users,
+                    tags, files) with the backup contents. This action cannot be undone.
+                  </p>
+                  <input
+                    type="file"
+                    accept=".zip"
+                    ref={fileInputRef}
+                    onChange={(e) => {
+                      setSelectedFile(e.target.files?.[0] || null);
+                    }}
+                    className="bg-[#121214] border border-[#383846] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full mb-2"
+                    style={{ colorScheme: 'dark' }}
+                  />
+                  <button
+                    onClick={handleRestore}
+                    disabled={restoring || !selectedFile}
+                    className="w-full px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+                  >
+                    {restoring ? 'Restoring...' : 'Restore Backup'}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Bulk Folder Import Section */}
-          <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
-            <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
-              <Folder className="w-4 h-4 text-cyan-400" />
-              Bulk Folder Import
-            </h3>
-            
-            <p className="text-xs text-neutral-400 mb-3">
-              Select a local folder to import files with structure intact:
-            </p>
+            {/* Bulk Folder Import Section */}
+            <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
+              <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
+                <Folder className="w-4 h-4 text-cyan-400" />
+                Bulk Folder Import
+              </h3>
 
-            <button
-onClick={() => folderInputRef.current?.click()}
-              className="w-full mb-2 px-3 py-1.5 text-xs font-medium text-cyan-400 bg-[#141417] border border-cyan-800 rounded-lg hover:bg-cyan-900/20 transition-colors text-center"
-            >
-              {selectedFiles ? `${selectedFiles.length} files selected` : 'Select Folder'}
-            </button>
-            <input
-              type="file"
-              className="hidden"
-              {...({ webkitdirectory: '', directory: '' } as any)}
-              multiple
-ref={folderInputRef}
-              onChange={(e) => setSelectedFiles(e.target.files)}
-            />
-<button
-              onClick={handleFolderImport}
-              disabled={importing || !selectedFiles}
-              className="w-full px-3 py-1.5 text-xs font-medium text-white bg-cyan-600 hover:bg-cyan-500 disabled:bg-cyan-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
-            >
-              {importing ? 'Importing...' : 'Import Folder'}
-            </button>
+              <p className="text-xs text-neutral-400 mb-3">
+                Select a local folder to import files with structure intact:
+              </p>
+
+              <button
+                onClick={() => folderInputRef.current?.click()}
+                className="w-full mb-2 px-3 py-1.5 text-xs font-medium text-cyan-400 bg-[#141417] border border-cyan-800 rounded-lg hover:bg-cyan-900/20 transition-colors text-center"
+              >
+                {selectedFiles ? `${selectedFiles.length} files selected` : 'Select Folder'}
+              </button>
+              <input
+                type="file"
+                className="hidden"
+                {...({ webkitdirectory: '', directory: '' } as any)}
+                multiple
+                ref={folderInputRef}
+                onChange={(e) => setSelectedFiles(e.target.files)}
+              />
+              <button
+                onClick={handleFolderImport}
+                disabled={importing || !selectedFiles}
+                className="w-full px-3 py-1.5 text-xs font-medium text-white bg-cyan-600 hover:bg-cyan-500 disabled:bg-cyan-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
+              >
+                {importing ? 'Importing...' : 'Import Folder'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </ErrorBoundary>
- );
+    </ErrorBoundary>
+  );
 };

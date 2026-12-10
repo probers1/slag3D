@@ -14,18 +14,23 @@
 
 import type Database from 'better-sqlite3';
 
-export function v4_add_soft_delete_column_to_users(db: Database.Database): { version: number; timestamp: string } {
+export function v4_add_soft_delete_column_to_users(db: Database.Database): {
+  version: number;
+  timestamp: string;
+} {
   const tx = db.transaction(() => {
     // Ensure users table exists before attempting to alter it
-    const tableInfo = db
-      .prepare(`PRAGMA table_info(users)`)
-      .all() as Array<{ name: string } | undefined>;
+    const tableInfo = db.prepare(`PRAGMA table_info(users)`).all() as Array<
+      { name: string } | undefined
+    >;
     const tableExists = tableInfo.length > 0;
 
     if (!tableExists) {
       // If for some reason the table wasn’t created (edge‑case during init), stop.  This will surface
       // as an error rather than silently succeeding.
-      throw new Error('[DATABASE] users table does not exist when attempting to apply soft‑delete migration');
+      throw new Error(
+        '[DATABASE] users table does not exist when attempting to apply soft‑delete migration',
+      );
     }
 
     const columns = tableInfo.map((row) => row?.name ?? '');

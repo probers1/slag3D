@@ -25,7 +25,9 @@ let restoring = false;
  */
 router.get('/', async (req, res) => {
   if (restoring) {
-    return res.status(409).json({ error: 'A restore operation is in progress. Please wait and try again.' });
+    return res
+      .status(409)
+      .json({ error: 'A restore operation is in progress. Please wait and try again.' });
   }
 
   const snapshotName = `vacuum-${uuidv4()}.db`;
@@ -55,7 +57,9 @@ router.get('/', async (req, res) => {
     // Gather metadata for manifest
     const modelCount = (db.prepare('SELECT COUNT(*) as c FROM models').get() as { c: number }).c;
     const fileCount = (db.prepare('SELECT COUNT(*) as c FROM files').get() as { c: number }).c;
-    const userCount = (db.prepare('SELECT COUNT(*) as c FROM users WHERE is_deleted = 0').get() as { c: number }).c;
+    const userCount = (
+      db.prepare('SELECT COUNT(*) as c FROM users WHERE is_deleted = 0').get() as { c: number }
+    ).c;
     const tagCount = (db.prepare('SELECT COUNT(*) as c FROM tags').get() as { c: number }).c;
     const schemaVersion = getCurrentVersion();
 
@@ -160,9 +164,15 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
   let warnings: string[] = [];
 
   const cleanup = () => {
-    try { if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath); } catch {}
-    try { if (fs.existsSync(dbStagingDir)) fs.rmSync(dbStagingDir, { recursive: true }); } catch {}
-    try { if (fs.existsSync(uploadsStagingDir)) fs.rmSync(uploadsStagingDir, { recursive: true }); } catch {}
+    try {
+      if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
+    } catch {}
+    try {
+      if (fs.existsSync(dbStagingDir)) fs.rmSync(dbStagingDir, { recursive: true });
+    } catch {}
+    try {
+      if (fs.existsSync(uploadsStagingDir)) fs.rmSync(uploadsStagingDir, { recursive: true });
+    } catch {}
     restoring = false;
   };
 
@@ -246,7 +256,9 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
         throw new Error(`Database integrity check failed: ${integrityResult}`);
       }
       // Verify critical tables exist
-      const tables = stagedDb.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{ name: string }>;
+      const tables = stagedDb
+        .prepare(`SELECT name FROM sqlite_master WHERE type='table'`)
+        .all() as Array<{ name: string }>;
       const tableNames = new Set(tables.map((t) => t.name));
       for (const required of ['users', 'models', 'files']) {
         if (!tableNames.has(required)) {
@@ -297,10 +309,14 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
 
     try {
       // Get all tables from the backup (excluding sqlite_* system tables)
-      const backupTables = db.prepare(`
+      const backupTables = db
+        .prepare(
+          `
         SELECT name, sql FROM restore_src.sqlite_master
         WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL
-      `).all() as Array<{ name: string; sql: string }>;
+      `,
+        )
+        .all() as Array<{ name: string; sql: string }>;
 
       for (const table of backupTables) {
         // Drop existing table in main
@@ -312,10 +328,14 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
       }
 
       // Recreate indexes, triggers, views from backup
-      const backupObjects = db.prepare(`
+      const backupObjects = db
+        .prepare(
+          `
         SELECT name, type, sql FROM restore_src.sqlite_master
         WHERE type IN ('index', 'trigger', 'view') AND sql IS NOT NULL
-      `).all() as Array<{ name: string; type: string; sql: string }>;
+      `,
+        )
+        .all() as Array<{ name: string; type: string; sql: string }>;
 
       for (const obj of backupObjects) {
         try {
@@ -376,7 +396,9 @@ router.post('/restore', restoreUpload.single('backup'), async (req, res) => {
       currentCounts: {
         models: (db.prepare('SELECT COUNT(*) as c FROM models').get() as { c: number }).c,
         files: (db.prepare('SELECT COUNT(*) as c FROM files').get() as { c: number }).c,
-        users: (db.prepare('SELECT COUNT(*) as c FROM users WHERE is_deleted = 0').get() as { c: number }).c,
+        users: (
+          db.prepare('SELECT COUNT(*) as c FROM users WHERE is_deleted = 0').get() as { c: number }
+        ).c,
         tags: (db.prepare('SELECT COUNT(*) as c FROM tags').get() as { c: number }).c,
       },
       warnings: warnings.length > 0 ? warnings : undefined,

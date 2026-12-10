@@ -81,19 +81,34 @@ function validateFile(file: Express.Multer.File): { valid: boolean; error?: Erro
   // Handle files without extension
   if (ext === '') {
     console.error(`[UPLOAD SECURITY] Rejected file without extension: ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`File ${originalName.split('.')[0] || originalName}: File has no extension. Use only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`) };
+    return {
+      valid: false,
+      error: new UploadValidationError(
+        `File ${originalName.split('.')[0] || originalName}: File has no extension. Use only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`,
+      ),
+    };
   }
 
   // Reject image files
   if (IMAGE_EXTENSIONS.includes(ext)) {
     console.error(`[UPLOAD SECURITY] Image file rejected: ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`Image file (.${ext}) is not allowed. Supported formats: .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`) };
+    return {
+      valid: false,
+      error: new UploadValidationError(
+        `Image file (.${ext}) is not allowed. Supported formats: .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (models), .pdf (documents) or .zip, .7z (archives).`,
+      ),
+    };
   }
 
   // Check extension against allowlist
   if (!ALLOWED_EXTENSIONS.includes('.' + ext)) {
     console.error(`[UPLOAD SECURITY] Unsupported extension: ${ext} in ${originalName}`);
-    return { valid: false, error: new UploadValidationError(`Unsupported format (.${ext}). Only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (3D models), .pdf (documents) or .zip, .7z (archives) are allowed.`) };
+    return {
+      valid: false,
+      error: new UploadValidationError(
+        `Unsupported format (.${ext}). Only .stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp (3D models), .pdf (documents) or .zip, .7z (archives) are allowed.`,
+      ),
+    };
   }
 
   // NOTE: the archive *file name* is deliberately not inspected. The archive
@@ -115,27 +130,35 @@ const uploadStorage = multer.diskStorage({
     // Reject uploads when the uploads filesystem is nearly full (507).
     const free = freeUploadSpaceBytes();
     if (free >= 0 && free < MIN_FREE_UPLOAD_BYTES) {
-      return cb(new UploadQuotaError(
-        `Server storage is nearly full (${Math.round(free / (1024 * 1024))} MB free). Free space is required before uploading.`
-      ), null as any);
+      return cb(
+        new UploadQuotaError(
+          `Server storage is nearly full (${Math.round(free / (1024 * 1024))} MB free). Free space is required before uploading.`,
+        ),
+        null as any,
+      );
     }
     if (!fs.existsSync(TMP_UPLOADS_DIR)) {
       fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
     }
     cb(null, TMP_UPLOADS_DIR);
   },
-  
+
   filename: (req, file, cb) => {
     // Validate before accepting
     const validation = validateFile(file);
-    
+
     if (!validation.valid) {
       // Return error via callback for proper HTTP response handling.
       // `UploadValidationError` carries a status of 400 so the global error
       // handler answers with 400 instead of 500.
-      return cb(new UploadValidationError(validation.error?.message || `Invalid file type for upload: ${file.originalname}`), null as any);
+      return cb(
+        new UploadValidationError(
+          validation.error?.message || `Invalid file type for upload: ${file.originalname}`,
+        ),
+        null as any,
+      );
     }
-    
+
     // Generate unique filename with extension
     const finalExt = path.extname(file.originalname).toLowerCase();
     cb(null, `${uuidv4()}${finalExt}`);
@@ -148,7 +171,7 @@ const uploadStorage = multer.diskStorage({
 export const uploadMiddleware = multer({
   storage: uploadStorage,
   limits: { fileSize: 300 * 1024 * 1024 }, // 300MB
-  
+
   // File filter is optional - we handle validation in filename callback
 });
 
@@ -159,7 +182,7 @@ export const uploadMiddleware = multer({
 export async function extract7zArchive(
   archivePath: string,
   modelId: string,
-  modelDir: string
+  modelDir: string,
 ): Promise<ExtractedFileInfo[]> {
   const extracted: ExtractedFileInfo[] = [];
   const tempDir = fs.mkdtempSync(path.join(TMP_UPLOADS_DIR, '7z-XXXXXX'));
@@ -197,8 +220,12 @@ export async function extract7zArchive(
       });
     }
   } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
-    try { fs.unlinkSync(archivePath); } catch {}
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+    try {
+      fs.unlinkSync(archivePath);
+    } catch {}
   }
 
   return extracted;
@@ -207,7 +234,7 @@ export async function extract7zArchive(
 export async function processModelFiles(
   modelId: string,
   uploadedFiles: Express.Multer.File[],
-  options: { isSupplementary?: boolean } = {}
+  options: { isSupplementary?: boolean } = {},
 ): Promise<ExtractedFileInfo[]> {
   const modelDir = path.join(MODELS_DIR, modelId);
   if (!fs.existsSync(modelDir)) {
@@ -236,7 +263,9 @@ export async function processModelFiles(
       const fileExt = uploadableExtensionOf(file.originalname);
       if (!fileExt) {
         console.warn(`[UPLOAD SECURITY] Rejected file with unsupported type: ${file.originalname}`);
-        try { fs.unlinkSync(file.path); } catch {}
+        try {
+          fs.unlinkSync(file.path);
+        } catch {}
         continue;
       }
 
@@ -258,15 +287,13 @@ export async function processModelFiles(
 
   if (processedFiles.length === 0) {
     throw new UploadValidationError(
-      'No valid 3D model (.stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp) or PDF document files were found in the upload.'
+      'No valid 3D model (.stl, .3mf, .obj, .scad, .gcode, .gco, .g, .step, .stp) or PDF document files were found in the upload.',
     );
   }
 
   // Identify 3D files (.stl, .3mf, .obj) and designate largest as primary (initial upload only)
   if (!options.isSupplementary) {
-    const model3dFiles = processedFiles.filter(
-      (f) => modelExtensionOf(f.original_name) !== null
-    );
+    const model3dFiles = processedFiles.filter((f) => modelExtensionOf(f.original_name) !== null);
 
     if (model3dFiles.length > 0) {
       // Sort descending by file_size
@@ -282,7 +309,16 @@ export async function processModelFiles(
   `);
 
   for (const pf of processedFiles) {
-    insertStmt.run(pf.id, modelId, pf.filename, pf.original_name, pf.mime_type, pf.file_size, pf.file_path, pf.is_primary_3d);
+    insertStmt.run(
+      pf.id,
+      modelId,
+      pf.filename,
+      pf.original_name,
+      pf.mime_type,
+      pf.file_size,
+      pf.file_path,
+      pf.is_primary_3d,
+    );
   }
 
   // Queue thumbnail render for the primary 3D file, or page 1 of the largest
@@ -295,7 +331,13 @@ export async function processModelFiles(
     const renderFile = primary || largestPdf;
     if (renderFile) {
       const ext = path.extname(renderFile.original_name).toLowerCase().replace('.', '');
-      const fileType = ext === 'pdf' ? 'pdf' : (['stl', 'obj', '3mf', 'scad', 'gcode', 'gco', 'g', 'step', 'stp'].includes(ext) ? (ext === 'gco' || ext === 'g' ? 'gcode' : ext === 'stp' ? 'step' : ext) as 'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step' : 'stl');
+      const fileType =
+        ext === 'pdf'
+          ? 'pdf'
+          : ['stl', 'obj', '3mf', 'scad', 'gcode', 'gco', 'g', 'step', 'stp'].includes(ext)
+            ? ((ext === 'gco' || ext === 'g' ? 'gcode' : ext === 'stp' ? 'step' : ext) as
+                'stl' | 'obj' | '3mf' | 'scad' | 'gcode' | 'step')
+            : 'stl';
       enqueueThumbnailRender({
         modelId,
         filePath: resolveUploadsPath(renderFile.file_path),

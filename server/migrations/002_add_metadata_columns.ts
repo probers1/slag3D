@@ -9,7 +9,10 @@ import Database from 'better-sqlite3';
  * - adds timestamps to collections
  */
 
-export function v2_add_metadata_columns(db: Database.Database): { version: number; timestamp: string } {
+export function v2_add_metadata_columns(db: Database.Database): {
+  version: number;
+  timestamp: string;
+} {
   console.log('[MIGRATION v2] Adding metadata columns...\n');
 
   // SQLite does NOT support `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`,
@@ -35,7 +38,9 @@ export function v2_add_metadata_columns(db: Database.Database): { version: numbe
 
   // Record the migration as applied
   // Note: id must be specified explicitly (CHECK(id = 1) constraint)
-  db.prepare(`INSERT OR IGNORE INTO schema_versions (id, version, applied_at) VALUES (1, ?, ?)`).run(2, new Date().toISOString());
+  db.prepare(
+    `INSERT OR IGNORE INTO schema_versions (id, version, applied_at) VALUES (1, ?, ?)`,
+  ).run(2, new Date().toISOString());
 
   console.log('[MIGRATION v2] Completed - Metadata columns added\n');
 

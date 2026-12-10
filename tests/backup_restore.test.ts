@@ -48,7 +48,10 @@ async function waitForHealth(timeoutMs = 30000): Promise<void> {
   throw new Error(`Health check timeout after ${timeoutMs}ms`);
 }
 
-async function login(username: string, password: string): Promise<{ accessToken: string; csrfToken: string }> {
+async function login(
+  username: string,
+  password: string,
+): Promise<{ accessToken: string; csrfToken: string }> {
   const res = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -63,9 +66,9 @@ async function login(username: string, password: string): Promise<{ accessToken:
 
 function authHeaders(token: string, csrf: string): HeadersInit {
   return {
-    'Authorization': `Bearer ${token}`,
+    Authorization: `Bearer ${token}`,
     'x-csrf-token': csrf,
-    'Cookie': `slag3d_csrf_token=${csrf}`,
+    Cookie: `slag3d_csrf_token=${csrf}`,
   };
 }
 
@@ -88,11 +91,20 @@ async function main() {
   // Build the production server bundle
   console.log('\n--- Building server bundle ---');
   try {
-    execFileSync('npx', [
-      'esbuild', 'server.ts', '--bundle', '--platform=node',
-      '--target=node22', '--format=esm', '--packages=external',
-      `--outfile=${path.join(tmp, 'dist', 'server.js')}`
-    ], { cwd: REPO_ROOT, stdio: 'ignore' });
+    execFileSync(
+      'npx',
+      [
+        'esbuild',
+        'server.ts',
+        '--bundle',
+        '--platform=node',
+        '--target=node22',
+        '--format=esm',
+        '--packages=external',
+        `--outfile=${path.join(tmp, 'dist', 'server.js')}`,
+      ],
+      { cwd: REPO_ROOT, stdio: 'ignore' },
+    );
     console.log('  ✓ Server bundle built');
   } catch (err: any) {
     console.error('  ✗ Build failed:', err.message || err);
@@ -116,7 +128,12 @@ async function main() {
     NODE_ENV: 'production',
   };
 
-  fs.writeFileSync(path.join(tmp, '.env'), Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
+  fs.writeFileSync(
+    path.join(tmp, '.env'),
+    Object.entries(env)
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n') + '\n',
+  );
 
   const UPLOADS_DIR = env.UPLOADS_DIR;
   const DB_PATH = env.DB_PATH;
@@ -130,12 +147,20 @@ async function main() {
   });
 
   let serverLog = '';
-  server.stdout?.on('data', (d) => { serverLog += d.toString(); });
-  server.stderr?.on('data', (d) => { serverLog += d.toString(); });
+  server.stdout?.on('data', (d) => {
+    serverLog += d.toString();
+  });
+  server.stderr?.on('data', (d) => {
+    serverLog += d.toString();
+  });
 
   const cleanup = () => {
-    try { server.kill('SIGKILL'); } catch {}
-    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+    try {
+      server.kill('SIGKILL');
+    } catch {}
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {}
   };
   process.on('exit', cleanup);
 
@@ -160,16 +185,28 @@ async function main() {
   const userId = (db.prepare('SELECT id FROM users WHERE username = ?').get('admin') as any).id;
 
   // Create model 1: "Alpha"
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO models (id, user_id, title, description, item_type, thumbnail_status, created_at, updated_at)
     VALUES (?, ?, ?, ?, 'model', 'completed', datetime('now'), datetime('now'))
-  `).run(modelId1, userId, 'Alpha', 'Original description');
+  `,
+  ).run(modelId1, userId, 'Alpha', 'Original description');
 
   // File for model 1
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
-  `).run(fileId1, modelId1, 'alpha.stl', 'alpha.stl', 'model/stl', 1234, `/uploads/models/${modelId1}/alpha.stl`);
+  `,
+  ).run(
+    fileId1,
+    modelId1,
+    'alpha.stl',
+    'alpha.stl',
+    'model/stl',
+    1234,
+    `/uploads/models/${modelId1}/alpha.stl`,
+  );
 
   // Write actual file to disk
   const modelDir1 = path.join(UPLOADS_DIR, 'models', modelId1);
@@ -177,22 +214,28 @@ async function main() {
   fs.writeFileSync(path.join(modelDir1, 'alpha.stl'), Buffer.from('solid alpha\nendsolid alpha\n'));
 
   // Thumbnail
-  fs.writeFileSync(path.join(UPLOADS_DIR, 'thumbnails', `${modelId1}.png`), Buffer.from('fake-png'));
+  fs.writeFileSync(
+    path.join(UPLOADS_DIR, 'thumbnails', `${modelId1}.png`),
+    Buffer.from('fake-png'),
+  );
 
   // Tags
-  db.prepare(`INSERT INTO tags (id, name, color, description, created_at) VALUES (?, ?, '#ff0000', 'Test tag', datetime('now'))`)
-    .run(tagId1, 'test-tag');
-  db.prepare(`INSERT INTO tags (id, name, color, description, created_at) VALUES (?, ?, '#00ff00', 'To be deleted', datetime('now'))`)
-    .run(tagId2, 'to-delete');
-  db.prepare(`INSERT INTO model_tags (model_id, tag_id, created_at) VALUES (?, ?, datetime('now'))`)
-    .run(modelId1, tagId1);
+  db.prepare(
+    `INSERT INTO tags (id, name, color, description, created_at) VALUES (?, ?, '#ff0000', 'Test tag', datetime('now'))`,
+  ).run(tagId1, 'test-tag');
+  db.prepare(
+    `INSERT INTO tags (id, name, color, description, created_at) VALUES (?, ?, '#00ff00', 'To be deleted', datetime('now'))`,
+  ).run(tagId2, 'to-delete');
+  db.prepare(
+    `INSERT INTO model_tags (model_id, tag_id, created_at) VALUES (?, ?, datetime('now'))`,
+  ).run(modelId1, tagId1);
 
   console.log('  ✓ Seeded: model "Alpha", file, thumbnail, tags "test-tag" and "to-delete"');
 
   // Download backup
   console.log('\n--- Downloading backup ---');
   const res = await fetch(`${BASE}/api/admin/backup`, {
-    headers: { 'Authorization': `Bearer ${accessToken}` },
+    headers: { Authorization: `Bearer ${accessToken}` },
   });
   assert(res.ok, `Backup download returned ${res.status}`);
   const backupZip = Buffer.from(await res.arrayBuffer());
@@ -203,8 +246,9 @@ async function main() {
 
   // Mutate data
   console.log('\n--- Mutating data ---');
-  db.prepare(`UPDATE models SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ?`)
-    .run('Mutated', 'Mutated description', modelId1);
+  db.prepare(
+    `UPDATE models SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).run('Mutated', 'Mutated description', modelId1);
   db.prepare(`DELETE FROM tags WHERE id = ?`).run(tagId2);
   db.prepare(`DELETE FROM model_tags WHERE tag_id = ?`).run(tagId2);
   fs.unlinkSync(path.join(modelDir1, 'alpha.stl'));
@@ -227,7 +271,7 @@ async function main() {
   console.log('  ✓ Restore API succeeded');
 
   // Wait for DB to settle
-  await new Promise(r => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 500));
 
   // Get manifest from restore response for verification
   const manifest = restoreData.manifest;
@@ -235,25 +279,34 @@ async function main() {
   // Verify reversion
   console.log('\n--- Verifying reversion ---');
 
-  const model1 = db.prepare('SELECT title, description FROM models WHERE id = ?').get(modelId1) as any;
+  const model1 = db
+    .prepare('SELECT title, description FROM models WHERE id = ?')
+    .get(modelId1) as any;
   assertEqual(model1?.title, 'Alpha', 'Model title reverted to "Alpha"');
   assertEqual(model1?.description, 'Original description', 'Model description reverted');
 
-  const tagDeleted = db.prepare('SELECT name FROM tags WHERE id = ?').get(tagId2) as { name: string } | undefined;
+  const tagDeleted = db.prepare('SELECT name FROM tags WHERE id = ?').get(tagId2) as
+    { name: string } | undefined;
   assertEqual(tagDeleted?.name, 'to-delete', 'Deleted tag "to-delete" restored');
 
-  const tag1 = db.prepare('SELECT name FROM tags WHERE id = ?').get(tagId1) as { name: string } | undefined;
+  const tag1 = db.prepare('SELECT name FROM tags WHERE id = ?').get(tagId1) as
+    { name: string } | undefined;
   assertEqual(tag1?.name, 'test-tag', 'Tag "test-tag" still exists');
 
   assert(fs.existsSync(path.join(modelDir1, 'alpha.stl')), 'alpha.stl file restored on disk');
   const fileContent = fs.readFileSync(path.join(modelDir1, 'alpha.stl'), 'utf8');
   assert(fileContent.includes('solid alpha'), 'alpha.stl content correct');
 
-  const admin = db.prepare('SELECT username FROM users WHERE username = ?').get('admin') as { username: string } | undefined;
+  const admin = db.prepare('SELECT username FROM users WHERE username = ?').get('admin') as
+    { username: string } | undefined;
   assert(admin !== undefined, 'Admin user still exists');
 
   const finalCount = (db.prepare('SELECT COUNT(*) as c FROM models').get() as any).c;
-  assertEqual(finalCount, manifest.counts.models, `Model count matches manifest (${manifest.counts.models})`);
+  assertEqual(
+    finalCount,
+    manifest.counts.models,
+    `Model count matches manifest (${manifest.counts.models})`,
+  );
 
   console.log('\n--- All positive assertions passed ---');
 

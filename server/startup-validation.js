@@ -14,9 +14,22 @@ const REQUIRED_ENV_VARS = [
 ];
 
 const WEAK_PATTERNS = [
-  'password', 'admin123', 'secret', 'example', 'changeme',
-  'placeholder', '<generate', 'your-', 'default', 'test', 'demo',
-  '12345678', 'qwerty', 'letmein', 'paste-', '-here',
+  'password',
+  'admin123',
+  'secret',
+  'example',
+  'changeme',
+  'placeholder',
+  '<generate',
+  'your-',
+  'default',
+  'test',
+  'demo',
+  '12345678',
+  'qwerty',
+  'letmein',
+  'paste-',
+  '-here',
 ];
 
 function validateSecret(name, value, minLength) {
@@ -27,7 +40,7 @@ function validateSecret(name, value, minLength) {
   if (value.length < minLength) {
     throw new Error(
       `${name} is only ${value.length} characters long. ` +
-      `Minimum required: ${minLength} characters.`
+        `Minimum required: ${minLength} characters.`,
     );
   }
 
@@ -42,21 +55,22 @@ function validateSecret(name, value, minLength) {
     if (lower.includes(pattern)) {
       throw new Error(
         `${name} contains a weak or commonly-used substring: "${pattern}". ` +
-        `Use a randomly generated secret instead.`
+          `Use a randomly generated secret instead.`,
       );
     }
   }
 
   // Require at least two character classes so trivially predictable values
   // such as long runs of a single character are rejected.
-  const charClassDiversity = [
-    /[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/,
-  ].reduce((acc, regex) => acc + (regex.test(value) ? 1 : 0), 0);
+  const charClassDiversity = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].reduce(
+    (acc, regex) => acc + (regex.test(value) ? 1 : 0),
+    0,
+  );
 
   if (charClassDiversity < 2) {
     throw new Error(
       `${name} lacks character variety. Include at least two of: ` +
-      `lowercase, uppercase, digits, special characters.`
+        `lowercase, uppercase, digits, special characters.`,
     );
   }
 }

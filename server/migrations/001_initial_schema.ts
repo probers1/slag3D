@@ -121,9 +121,10 @@ export function v1_initial_schema(db: Database.Database): { version: number; tim
     const adminUser = process.env.ADMIN_USER?.trim() || 'admin';
     const salt = bcrypt.genSaltSync(10);
     const hash = bcrypt.hashSync(adminPassword || 'admin123', salt);
-    db.prepare(`INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, 'admin')`)
-      .run(uuidv4(), adminUser, hash);
-    
+    db.prepare(
+      `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, 'admin')`,
+    ).run(uuidv4(), adminUser, hash);
+
     console.log(`[MIGRATION v1] Created default admin user (${adminUser})`);
   }
 

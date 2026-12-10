@@ -1,19 +1,23 @@
-import path from "path";
-import fs from "fs";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
-import { createRequire } from "node:module";
-import puppeteer from "puppeteer";
-import { THUMBNAILS_DIR, THREE_BUNDLE_PATH, resolveUploadsPath } from "../server/paths.ts";
+import path from 'path';
+import fs from 'fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createRequire } from 'node:module';
+import puppeteer from 'puppeteer';
+import { THUMBNAILS_DIR, THREE_BUNDLE_PATH, resolveUploadsPath } from '../server/paths.ts';
 
-export interface RenderJobData { modelId: string; filePath: string; fileType: "stl" | "obj" | "3mf" | "pdf" | "scad" | "gcode" | "step"; }
+export interface RenderJobData {
+  modelId: string;
+  filePath: string;
+  fileType: 'stl' | 'obj' | '3mf' | 'pdf' | 'scad' | 'gcode' | 'step';
+}
 
 function getThreeBundle() {
-  const candidates = [THREE_BUNDLE_PATH, path.resolve(process.cwd(), "lib", "three-bundle.js")];
+  const candidates = [THREE_BUNDLE_PATH, path.resolve(process.cwd(), 'lib', 'three-bundle.js')];
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return fs.readFileSync(candidate, "utf-8");
+    if (fs.existsSync(candidate)) return fs.readFileSync(candidate, 'utf-8');
   }
-  return "";
+  return '';
 }
 
 const DEFAULT_TIMEOUT = 60000;
@@ -39,8 +43,10 @@ async function buildModelScript(filePath: string): Promise<string> {
     const ext = path.extname(filePath).toLowerCase();
     const stat = fs.statSync(filePath);
     if (stat.size > MAX_INLINE_MODEL_BYTES) {
-      console.warn(`[Thumbnail] Model is too large to inline (${stat.size} bytes); using placeholder`);
-      return "";
+      console.warn(
+        `[Thumbnail] Model is too large to inline (${stat.size} bytes); using placeholder`,
+      );
+      return '';
     }
 
     if (ext === '.stl') {
@@ -148,7 +154,7 @@ async function buildModelScript(filePath: string): Promise<string> {
         const result = occt.ReadStepFile(bytes, null);
         if (!result.success || !result.meshes || result.meshes.length === 0) {
           console.warn('[Thumbnail] STEP tessellation returned no meshes; using placeholder');
-          return "";
+          return '';
         }
 
         // Cap the inlined vertex count so huge CAD files don't bloat the page.
@@ -157,16 +163,20 @@ async function buildModelScript(filePath: string): Promise<string> {
           totalVerts += m.attributes?.position?.array?.length ?? 0;
         }
         if (totalVerts === 0 || totalVerts > 2_000_000) {
-          console.warn(`[Thumbnail] STEP mesh too large (${totalVerts} vertices); using placeholder`);
-          return "";
+          console.warn(
+            `[Thumbnail] STEP mesh too large (${totalVerts} vertices); using placeholder`,
+          );
+          return '';
         }
 
-        const meshesJson = JSON.stringify(result.meshes
-          .filter((m: any) => m.attributes?.position?.array?.length > 0)
-          .map((m: any) => ({
-            position: Array.from(m.attributes.position.array),
-            index: Array.from(m.index?.array ?? []),
-          })));
+        const meshesJson = JSON.stringify(
+          result.meshes
+            .filter((m: any) => m.attributes?.position?.array?.length > 0)
+            .map((m: any) => ({
+              position: Array.from(m.attributes.position.array),
+              index: Array.from(m.index?.array ?? []),
+            })),
+        );
 
         return `
           const stepMeshes = ${meshesJson};
@@ -183,15 +193,17 @@ async function buildModelScript(filePath: string): Promise<string> {
           model = group;
         `;
       } catch (err: any) {
-        console.warn(`[Thumbnail] STEP tessellation failed: ${err?.message || err}; using placeholder`);
-        return "";
+        console.warn(
+          `[Thumbnail] STEP tessellation failed: ${err?.message || err}; using placeholder`,
+        );
+        return '';
       }
     }
   } catch (err: any) {
     console.warn(`[Thumbnail] Could not inline model geometry: ${err?.message || err}`);
   }
 
-  return "";
+  return '';
 }
 
 const nodeRequire = createRequire(import.meta.url);
@@ -213,179 +225,200 @@ let sharedBrowser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
 let browserLaunchPromise: Promise<Awaited<ReturnType<typeof puppeteer.launch>>> | null = null;
 
 async function getSharedBrowser(): Promise<Awaited<ReturnType<typeof puppeteer.launch>>> {
-    if (sharedBrowser && sharedBrowser.connected) return sharedBrowser;
-    if (!browserLaunchPromise) {
-        browserLaunchPromise = puppeteer.launch({
-            headless: true,
-            args: [
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--no-first-run',
-                '--use-gl=angle',
-                '--use-angle=swiftshader',
-                '--enable-unsafe-swiftshader',
-                '--enable-webgl',
-                '--single-process',
-            ],
-        }).then((browser) => {
-            sharedBrowser = browser;
-            browser.on('disconnected', () => {
-                sharedBrowser = null;
-                browserLaunchPromise = null;
-            });
-            return browser;
-        }).catch((err) => {
-            // A failed launch must not poison the cache: clear it so the next
-            // job can retry a fresh launch instead of awaiting a dead promise.
-            browserLaunchPromise = null;
-            throw err;
+  if (sharedBrowser && sharedBrowser.connected) return sharedBrowser;
+  if (!browserLaunchPromise) {
+    browserLaunchPromise = puppeteer
+      .launch({
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--no-first-run',
+          '--use-gl=angle',
+          '--use-angle=swiftshader',
+          '--enable-unsafe-swiftshader',
+          '--enable-webgl',
+          '--single-process',
+        ],
+      })
+      .then((browser) => {
+        sharedBrowser = browser;
+        browser.on('disconnected', () => {
+          sharedBrowser = null;
+          browserLaunchPromise = null;
         });
-    }
-    return browserLaunchPromise;
+        return browser;
+      })
+      .catch((err) => {
+        // A failed launch must not poison the cache: clear it so the next
+        // job can retry a fresh launch instead of awaiting a dead promise.
+        browserLaunchPromise = null;
+        throw err;
+      });
+  }
+  return browserLaunchPromise;
 }
 
 /** Close the shared browser (called during graceful shutdown). */
 export async function closeThumbnailBrowser(): Promise<void> {
-    const browser = sharedBrowser;
-    sharedBrowser = null;
-    browserLaunchPromise = null;
-    if (browser) { try { await browser.close(); } catch {} }
+  const browser = sharedBrowser;
+  sharedBrowser = null;
+  browserLaunchPromise = null;
+  if (browser) {
+    try {
+      await browser.close();
+    } catch {}
+  }
 }
 async function renderPdfThumbnail(modelId: string, filePath: string): Promise<string> {
-    const pdfBytes = fs.readFileSync(filePath);
-    if (pdfBytes.length > 150 * 1024 * 1024) {
-        throw new Error(`PDF too large for thumbnail rendering (${pdfBytes.length} bytes)`);
-    }
+  const pdfBytes = fs.readFileSync(filePath);
+  if (pdfBytes.length > 150 * 1024 * 1024) {
+    throw new Error(`PDF too large for thumbnail rendering (${pdfBytes.length} bytes)`);
+  }
 
-    const pdfjsSource = fs.readFileSync(PDFJS_MODULE_PATH);
-    const workerSource = fs.readFileSync(PDFJS_WORKER_PATH);
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+  const pdfjsSource = fs.readFileSync(PDFJS_MODULE_PATH);
+  const workerSource = fs.readFileSync(PDFJS_WORKER_PATH);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
       html,body{margin:0;padding:0;width:512px;height:512px;background:#ffffff;overflow:hidden}
       canvas{display:block}
     </style></head><body></body></html>`;
 
-    const server = http.createServer((req, res) => {
-        const url = (req.url || '').split('?')[0];
-        if (url === '/pdf.mjs') {
-            res.writeHead(200, { 'Content-Type': 'text/javascript' });
-            return res.end(pdfjsSource);
-        }
-        if (url === '/pdf.worker.mjs') {
-            res.writeHead(200, { 'Content-Type': 'text/javascript' });
-            return res.end(workerSource);
-        }
-        if (url === '/document.pdf') {
-            const range = req.headers.range;
-            const match = range?.match(/bytes=(\d+)-(\d*)/);
-            if (match) {
-                const start = Number(match[1]);
-                const end = match[2] ? Number(match[2]) : pdfBytes.length - 1;
-                res.writeHead(206, {
-                    'Content-Type': 'application/pdf',
-                    'Accept-Ranges': 'bytes',
-                    'Content-Range': `bytes ${start}-${end}/${pdfBytes.length}`,
-                    'Content-Length': end - start + 1,
-                });
-                return res.end(pdfBytes.subarray(start, end + 1));
-            }
-            res.writeHead(200, {
-                'Content-Type': 'application/pdf',
-                'Accept-Ranges': 'bytes',
-                'Content-Length': pdfBytes.length,
-            });
-            return res.end(pdfBytes);
-        }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-    });
-
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const port = (server.address() as AddressInfo).port;
-
-    const browser = await getSharedBrowser();
-    let page: import('puppeteer').Page | undefined;
-    try {
-        page = await browser.newPage();
-        page.on('pageerror', (err) => {
-            console.warn(`[Thumbnail] PDF page error: ${err instanceof Error ? err.message : String(err)}`);
-        });
-        await page.setViewport({ width: 512, height: 512, deviceScaleFactor: 1 });
-        await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: DEFAULT_TIMEOUT });
-
-        await page.evaluate(async () => {
-            const moduleUrl = '/pdf.mjs';
-            const pdfjs = await import(moduleUrl);
-            pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
-            const doc = await pdfjs.getDocument({ url: '/document.pdf', useSystemFonts: true }).promise;
-            const pdfPage = await doc.getPage(1);
-            const base = pdfPage.getViewport({ scale: 1 });
-            const scale = Math.min(512 / base.width, 512 / base.height);
-            const viewport = pdfPage.getViewport({ scale });
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d')!;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, 512, 512);
-            ctx.save();
-            ctx.translate((512 - viewport.width) / 2, (512 - viewport.height) / 2);
-            await pdfPage.render({ canvasContext: ctx, viewport, background: '#ffffff' }).promise;
-            ctx.restore();
-            document.body.appendChild(canvas);
-        });
-
-        const outputDir = THUMBNAILS_DIR;
-        if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
-        const outputPath = path.resolve(outputDir, `${modelId}.png`);
-        await page.screenshot({ path: outputPath + '.tmp', type: 'png' });
-        fs.renameSync(outputPath + '.tmp', outputPath);
-        return `/uploads/thumbnails/${modelId}.png`;
-    } finally {
-        if (page) { try { await page.close(); } catch {} }
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+  const server = http.createServer((req, res) => {
+    const url = (req.url || '').split('?')[0];
+    if (url === '/pdf.mjs') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' });
+      return res.end(pdfjsSource);
     }
-}
+    if (url === '/pdf.worker.mjs') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' });
+      return res.end(workerSource);
+    }
+    if (url === '/document.pdf') {
+      const range = req.headers.range;
+      const match = range?.match(/bytes=(\d+)-(\d*)/);
+      if (match) {
+        const start = Number(match[1]);
+        const end = match[2] ? Number(match[2]) : pdfBytes.length - 1;
+        res.writeHead(206, {
+          'Content-Type': 'application/pdf',
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes ${start}-${end}/${pdfBytes.length}`,
+          'Content-Length': end - start + 1,
+        });
+        return res.end(pdfBytes.subarray(start, end + 1));
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': pdfBytes.length,
+      });
+      return res.end(pdfBytes);
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
 
-export async function renderModelThumbnail({ modelId, filePath, fileType }: RenderJobData): Promise<string> {
-    if (fileType === 'pdf') return renderPdfThumbnail(modelId, filePath);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+
+  const browser = await getSharedBrowser();
+  let page: import('puppeteer').Page | undefined;
+  try {
+    page = await browser.newPage();
+    page.on('pageerror', (err) => {
+      console.warn(
+        `[Thumbnail] PDF page error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
+    await page.setViewport({ width: 512, height: 512, deviceScaleFactor: 1 });
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: DEFAULT_TIMEOUT });
+
+    await page.evaluate(async () => {
+      const moduleUrl = '/pdf.mjs';
+      const pdfjs = await import(moduleUrl);
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
+      const doc = await pdfjs.getDocument({ url: '/document.pdf', useSystemFonts: true }).promise;
+      const pdfPage = await doc.getPage(1);
+      const base = pdfPage.getViewport({ scale: 1 });
+      const scale = Math.min(512 / base.width, 512 / base.height);
+      const viewport = pdfPage.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.save();
+      ctx.translate((512 - viewport.width) / 2, (512 - viewport.height) / 2);
+      await pdfPage.render({ canvasContext: ctx, viewport, background: '#ffffff' }).promise;
+      ctx.restore();
+      document.body.appendChild(canvas);
+    });
 
     const outputDir = THUMBNAILS_DIR;
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
-
     const outputPath = path.resolve(outputDir, `${modelId}.png`);
-    const publicPath = `/uploads/thumbnails/${modelId}.png`;
-    const fullPath = path.isAbsolute(filePath) ? filePath : resolveUploadsPath(filePath);
+    await page.screenshot({ path: outputPath + '.tmp', type: 'png' });
+    fs.renameSync(outputPath + '.tmp', outputPath);
+    return `/uploads/thumbnails/${modelId}.png`;
+  } finally {
+    if (page) {
+      try {
+        await page.close();
+      } catch {}
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
 
-    if (!fs.existsSync(fullPath)) throw new Error(`File not found at ${fullPath}`);
+export async function renderModelThumbnail({
+  modelId,
+  filePath,
+  fileType,
+}: RenderJobData): Promise<string> {
+  if (fileType === 'pdf') return renderPdfThumbnail(modelId, filePath);
 
-    const modelScript = await buildModelScript(fullPath);
-    const threeScript = getThreeBundle();
+  const outputDir = THUMBNAILS_DIR;
+  if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
-    let lastError: any;
-    const attempts = [{ attempt: 1, timeoutMs: 15000 }, { attempt: 2, timeoutMs: 30000 }, { attempt: 3, timeoutMs: DEFAULT_TIMEOUT }];
+  const outputPath = path.resolve(outputDir, `${modelId}.png`);
+  const publicPath = `/uploads/thumbnails/${modelId}.png`;
+  const fullPath = path.isAbsolute(filePath) ? filePath : resolveUploadsPath(filePath);
 
-    for (const cfg of attempts) {
-        if (cfg.attempt > 1) console.log(`[Thumbnail] Retry ${cfg.attempt}`);
+  if (!fs.existsSync(fullPath)) throw new Error(`File not found at ${fullPath}`);
 
-        try {
-            const browser = await getSharedBrowser();
+  const modelScript = await buildModelScript(fullPath);
+  const threeScript = getThreeBundle();
 
-            let page: import('puppeteer').Page | undefined;
-            try {
-                page = await browser.newPage();
-                page.on('pageerror', (err) => {
-                    const message = err instanceof Error ? err.message : String(err);
-                    console.warn(`[Thumbnail] Page error: ${message}`);
-                });
-                page.on('console', (msg) => {
-                    if (msg.type() === 'error') console.warn(`[Thumbnail] Page console error: ${msg.text()}`);
-                });
-                await page.setViewport({ width: 512, height: 512 });
+  let lastError: any;
+  const attempts = [
+    { attempt: 1, timeoutMs: 15000 },
+    { attempt: 2, timeoutMs: 30000 },
+    { attempt: 3, timeoutMs: DEFAULT_TIMEOUT },
+  ];
 
-                if (!threeScript) throw new Error("Three.js bundle not found");
+  for (const cfg of attempts) {
+    if (cfg.attempt > 1) console.log(`[Thumbnail] Retry ${cfg.attempt}`);
 
-                const html = `<!DOCTYPE html><html>
+    try {
+      const browser = await getSharedBrowser();
+
+      let page: import('puppeteer').Page | undefined;
+      try {
+        page = await browser.newPage();
+        page.on('pageerror', (err) => {
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn(`[Thumbnail] Page error: ${message}`);
+        });
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') console.warn(`[Thumbnail] Page console error: ${msg.text()}`);
+        });
+        await page.setViewport({ width: 512, height: 512 });
+
+        if (!threeScript) throw new Error('Three.js bundle not found');
+
+        const html = `<!DOCTYPE html><html>
 <head><style>html,body{margin:0;padding:0;background:#0a0a0c;overflow:hidden}</style>
 <script>${threeScript}</script></head>
 <body>
@@ -478,23 +511,35 @@ export async function renderModelThumbnail({ modelId, filePath, fileType }: Rend
 </script>
 </body></html>`;
 
-                await page.setContent(html, { timeout: cfg.timeoutMs });
-                // Wait for at least one painted frame before capturing.
-                await page.evaluate(() => new Promise<void>((resolve) => {
-                  requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-                }));
+        await page.setContent(html, { timeout: cfg.timeoutMs });
+        // Wait for at least one painted frame before capturing.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            }),
+        );
 
-                await page.screenshot({ path: outputPath + ".tmp", type: "png" });
+        await page.screenshot({ path: outputPath + '.tmp', type: 'png' });
 
-                if (fs.existsSync(outputPath + ".tmp")) {
-                    fs.renameSync(outputPath + ".tmp", outputPath);
-                    return publicPath;
-                }
-            } catch (e) { lastError = e; } finally {
-                if (page) { try { await page.close(); } catch {} }
-            }
-        } catch (e) { lastError = e as Error; if (!/(timeout|memory)/i.test((e as Error).message)) throw e; }
+        if (fs.existsSync(outputPath + '.tmp')) {
+          fs.renameSync(outputPath + '.tmp', outputPath);
+          return publicPath;
+        }
+      } catch (e) {
+        lastError = e;
+      } finally {
+        if (page) {
+          try {
+            await page.close();
+          } catch {}
+        }
+      }
+    } catch (e) {
+      lastError = e as Error;
+      if (!/(timeout|memory)/i.test((e as Error).message)) throw e;
     }
+  }
 
-    throw lastError || new Error(`All ${attempts.length} attempts failed for model ${modelId}`);
+  throw lastError || new Error(`All ${attempts.length} attempts failed for model ${modelId}`);
 }

@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Folder, FolderPlus, ChevronRight, ChevronDown, Trash2, Edit2, X, Plus } from 'lucide-react';
+import {
+  Folder,
+  FolderPlus,
+  ChevronRight,
+  ChevronDown,
+  Trash2,
+  Edit2,
+  X,
+  Plus,
+} from 'lucide-react';
 import { CollectionItem } from '../types';
 
 interface CollectionsDrawerProps {
@@ -32,7 +41,8 @@ export const CollectionsDrawer: React.FC<CollectionsDrawerProps> = ({
 
   // Build tree from flat list using parent_folder_id
   const rootCollections = collections.filter((c) => !c.parent_folder_id);
-  const getChildren = (parentId: string) => collections.filter((c) => c.parent_folder_id === parentId);
+  const getChildren = (parentId: string) =>
+    collections.filter((c) => c.parent_folder_id === parentId);
 
   const toggleExpand = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -78,13 +88,19 @@ export const CollectionsDrawer: React.FC<CollectionsDrawerProps> = ({
                 onClick={(e) => toggleExpand(item.id, e)}
                 className="p-0.5 text-neutral-400 hover:text-white"
               >
-                {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                {isExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5" />
+                )}
               </button>
             ) : (
               <span className="w-3.5" />
             )}
 
-            <Folder className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-blue-400' : 'text-neutral-400'}`} />
+            <Folder
+              className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-blue-400' : 'text-neutral-400'}`}
+            />
 
             {editingId === item.id ? (
               <input
@@ -175,7 +191,10 @@ export const CollectionsDrawer: React.FC<CollectionsDrawerProps> = ({
       </div>
 
       {isCreating && (
-        <form onSubmit={handleCreateSubmit} className="bg-[#202028] p-3 rounded-xl border border-[#323240] flex flex-col gap-2">
+        <form
+          onSubmit={handleCreateSubmit}
+          className="bg-[#202028] p-3 rounded-xl border border-[#323240] flex flex-col gap-2"
+        >
           <div className="text-xs font-semibold text-neutral-300">
             {parentTargetId ? 'Create Nested Subfolder' : 'Create New Collection'}
           </div>

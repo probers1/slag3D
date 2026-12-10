@@ -1,6 +1,6 @@
 /**
  * React Error Boundary for catching errors in child components
- * 
+ *
  * Usage: Wrap any component that might crash (modals, modals dialogs, etc.)
  */
 
@@ -36,8 +36,7 @@ class ClassErrorBoundary extends React.Component<
 
   render(): React.JSX.Element {
     if (this.state.hasError) {
-      return (
-        this.props.fallback || (
+      return (this.props.fallback || (
         <div className="flex items-center justify-center min-h-screen bg-red-50 p-8">
           <div className="text-center max-w-md bg-white rounded-lg shadow-xl p-6 border-2 border-red-200">
             <AlertCircle className="mx-auto h-12 w-12 text-red-500 mb-4" />
@@ -62,14 +61,19 @@ class ClassErrorBoundary extends React.Component<
             )}
           </div>
         </div>
-        )
-      ) as React.ReactElement;
+      )) as React.ReactElement;
     }
 
     return this.props.children as React.ReactElement;
   }
 }
 
-export function ErrorBoundary({ children, fallback }: { children: React.ReactNode; fallback?: React.ReactNode }) {
+export function ErrorBoundary({
+  children,
+  fallback,
+}: {
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+}) {
   return <ClassErrorBoundary children={children} fallback={fallback} />;
 }

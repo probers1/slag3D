@@ -67,8 +67,17 @@ async function main() {
   // Build the production server bundle exactly like `npm run build:server`
   execFileSync(
     'npx',
-    ['esbuild', 'server.ts', '--bundle', '--platform=node', '--target=node22', '--format=esm', '--packages=external', `--outfile=${path.join(distDir, 'server.js')}`],
-    { cwd: REPO_ROOT, stdio: 'ignore' }
+    [
+      'esbuild',
+      'server.ts',
+      '--bundle',
+      '--platform=node',
+      '--target=node22',
+      '--format=esm',
+      '--packages=external',
+      `--outfile=${path.join(distDir, 'server.js')}`,
+    ],
+    { cwd: REPO_ROOT, stdio: 'ignore' },
   );
 
   // The SPA shell is required to prove that missing uploads are no longer
@@ -86,8 +95,8 @@ async function main() {
       'GOOSE_SEED_DB=true',
       `DB_PATH=${path.join(tmp, 'data', 'vault.db')}`,
       `UPLOADS_DIR=${path.join(tmp, 'uploads')}`,
-      ''
-    ].join('\n')
+      '',
+    ].join('\n'),
   );
 
   const server = spawn('node', ['dist/server.js'], {
@@ -97,17 +106,21 @@ async function main() {
       NODE_ENV: 'production',
       PORT: String(PORT),
       DB_PATH: path.join(tmp, 'data', 'vault.db'),
-      UPLOADS_DIR: path.join(tmp, 'uploads')
+      UPLOADS_DIR: path.join(tmp, 'uploads'),
     },
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';
   server.stdout.on('data', (d) => (serverLog += d.toString()));
   server.stderr.on('data', (d) => (serverLog += d.toString()));
 
   const cleanup = () => {
-    try { server.kill('SIGKILL'); } catch {}
-    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+    try {
+      server.kill('SIGKILL');
+    } catch {}
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {}
   };
   process.on('exit', cleanup);
 
@@ -117,7 +130,10 @@ async function main() {
     for (let i = 0; i < 60; i++) {
       try {
         const res = await fetch(`${BASE}/api/health`);
-        if (res.ok) { ready = true; break; }
+        if (res.ok) {
+          ready = true;
+          break;
+        }
       } catch {}
       await sleep(500);
     }
@@ -127,7 +143,7 @@ async function main() {
     const loginRes = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'admin', password: 'TestAdminPass123' })
+      body: JSON.stringify({ username: 'admin', password: 'TestAdminPass123' }),
     });
     assert(loginRes.status === 200, `Login failed with ${loginRes.status}`);
     const login = (await loginRes.json()) as any;
@@ -137,7 +153,7 @@ async function main() {
     const authHeaders: Record<string, string> = {
       Authorization: `Bearer ${login.accessToken}`,
       'x-csrf-token': login.csrfToken,
-      Cookie: `slag3d_csrf_token=${login.csrfToken}`
+      Cookie: `slag3d_csrf_token=${login.csrfToken}`,
     };
 
     // Upload a model
@@ -149,14 +165,17 @@ async function main() {
     const uploadRes = await fetch(`${BASE}/api/models`, {
       method: 'POST',
       headers: authHeaders,
-      body: form
+      body: form,
     });
     const uploadBody = await uploadRes.text();
     assert(uploadRes.status === 201, `Upload failed with ${uploadRes.status}: ${uploadBody}`);
     const uploaded = JSON.parse(uploadBody) as any;
     const modelId = uploaded.model.id;
     const file = uploaded.files.find((f: any) => f.is_primary_3d === 1) || uploaded.files[0];
-    assert(Boolean(modelId && file?.file_path), 'Upload response did not contain a model id and file path');
+    assert(
+      Boolean(modelId && file?.file_path),
+      'Upload response did not contain a model id and file path',
+    );
 
     // The file must live in the configured uploads directory
     const onDisk = path.join(tmp, 'uploads', file.file_path.replace(/^\/uploads\//, ''));
@@ -165,7 +184,7 @@ async function main() {
 
     // ...and it must be served as the uploaded binary, not as the SPA shell
     const fileRes = await fetch(`${BASE}${file.file_path}`, {
-      headers: { Authorization: `Bearer ${login.accessToken}` }
+      headers: { Authorization: `Bearer ${login.accessToken}` },
     });
     assert(fileRes.status === 200, `GET ${file.file_path} returned ${fileRes.status}`);
     const contentType = fileRes.headers.get('content-type') || '';
@@ -177,12 +196,12 @@ async function main() {
     // Thumbnails must be written to and served from the same directory
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-      'base64'
+      'base64',
     );
     const thumbRes = await fetch(`${BASE}/api/models/${modelId}/thumbnail-client`, {
       method: 'POST',
       headers: { ...authHeaders, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: `data:image/png;base64,${png.toString('base64')}` })
+      body: JSON.stringify({ imageBase64: `data:image/png;base64,${png.toString('base64')}` }),
     });
     assert(thumbRes.status === 200, `Client thumbnail upload failed with ${thumbRes.status}`);
 
@@ -202,7 +221,10 @@ async function main() {
     const missing = await fetch(`${BASE}/uploads/thumbnails/does-not-exist.png`);
     assert(missing.status === 404, `Missing upload returned ${missing.status}, expected 404`);
     const missingType = missing.headers.get('content-type') || '';
-    assert(!missingType.includes('text/html'), `Missing upload answered with HTML (${missingType})`);
+    assert(
+      !missingType.includes('text/html'),
+      `Missing upload answered with HTML (${missingType})`,
+    );
     console.log('  ✓ Missing uploads return a JSON 404 instead of index.html');
 
     console.log('All production path tests passed successfully!');

@@ -114,7 +114,10 @@ for (const pdf of ['manual.pdf', 'MANUAL.PDF']) {
   assert(modelExtensionOf(pdf) === null, `"${pdf}" must not be treated as a 3D model`);
   assert(uploadableExtensionOf(pdf) !== null, `"${pdf}" must be storable`);
 }
-assert(mimeTypeForExtension('.pdf') === 'application/pdf', 'PDF files must be labelled application/pdf');
+assert(
+  mimeTypeForExtension('.pdf') === 'application/pdf',
+  'PDF files must be labelled application/pdf',
+);
 
 // ---------------------------------------------------------------------------
 // 2. The client controlled filename must never escape the uploads directory.
@@ -152,22 +155,31 @@ try {
       { name: 'nested/evil2.svg', content: '<svg onload="alert(1)"></svg>' },
       { name: '__MACOSX/._cube.stl', content: 'resource fork' },
       { name: 'cube.stl', content: 'solid cube\nendsolid cube\n' },
-    ])
+    ]),
   );
 
   const extracted = await extractZipArchive(zipPath, 'model-id', modelDir);
 
   assert(extracted.length === 1, `Only the .stl entry may be extracted (got ${extracted.length})`);
   assert(extracted[0].original_name === 'cube.stl', 'The .stl entry must be the extracted one');
-  assert(extracted[0].mime_type === 'model/stl', 'Extracted file must carry the model/stl mime type');
-  assert(extracted[0].file_path.startsWith('/uploads/models/model-id/'), 'Extracted file must live under /uploads/models/<id>/');
+  assert(
+    extracted[0].mime_type === 'model/stl',
+    'Extracted file must carry the model/stl mime type',
+  );
+  assert(
+    extracted[0].file_path.startsWith('/uploads/models/model-id/'),
+    'Extracted file must live under /uploads/models/<id>/',
+  );
 
   const onDisk = fs.readdirSync(modelDir);
-  assert(onDisk.length === 1, `Exactly one file may be written to the uploads directory (got ${onDisk.length})`);
+  assert(
+    onDisk.length === 1,
+    `Exactly one file may be written to the uploads directory (got ${onDisk.length})`,
+  );
   assert(onDisk[0].endsWith('.stl'), 'The written file must have an allowlisted extension');
   assert(
     !onDisk.some((f) => /\.(html?|svg|js|txt|xml|xhtml)$/i.test(f)),
-    'No active content may be written into the uploads directory'
+    'No active content may be written into the uploads directory',
   );
   assert(!fs.existsSync(zipPath), 'The temporary archive must be removed after extraction');
 
@@ -178,12 +190,15 @@ try {
   const htmlOnlyZip = path.join(tmpRoot, 'html-only.zip');
   fs.writeFileSync(
     htmlOnlyZip,
-    buildZip([{ name: 'evil.html', content: '<script>alert(1)</script>' }])
+    buildZip([{ name: 'evil.html', content: '<script>alert(1)</script>' }]),
   );
 
   const htmlOnly = await extractZipArchive(htmlOnlyZip, 'model-id-2', modelDir);
   assert(htmlOnly.length === 0, 'An archive without model files must yield no extracted files');
-  assert(fs.readdirSync(modelDir).length === 1, 'No additional file may be written for an archive without models');
+  assert(
+    fs.readdirSync(modelDir).length === 1,
+    'No additional file may be written for an archive without models',
+  );
 
   // -------------------------------------------------------------------------
   // 5. Archives may contain PDFs alongside models, but active content is still
@@ -198,17 +213,32 @@ try {
       { name: 'manual.pdf', content: '%PDF-1.4 test document' },
       { name: 'evil.html', content: '<script>alert(1)</script>' },
       { name: 'part.obj', content: 'v 0 0 0' },
-    ])
+    ]),
   );
 
   const mixed = await extractZipArchive(mixedZip, 'doc-id', docDir);
-  assert(mixed.length === 2, `A mixed archive must keep only the PDF and 3D entry (got ${mixed.length})`);
-  assert(mixed.some((f) => f.original_name === 'manual.pdf'), 'The PDF entry must be extracted');
-  assert(mixed.some((f) => f.original_name === 'part.obj'), 'The 3D entry must still be extracted');
-  assert(mixed.every((f) => f.is_primary_3d === 0), 'Archive entries must not be marked primary during extraction');
+  assert(
+    mixed.length === 2,
+    `A mixed archive must keep only the PDF and 3D entry (got ${mixed.length})`,
+  );
+  assert(
+    mixed.some((f) => f.original_name === 'manual.pdf'),
+    'The PDF entry must be extracted',
+  );
+  assert(
+    mixed.some((f) => f.original_name === 'part.obj'),
+    'The 3D entry must still be extracted',
+  );
+  assert(
+    mixed.every((f) => f.is_primary_3d === 0),
+    'Archive entries must not be marked primary during extraction',
+  );
   const pdfEntry = mixed.find((f) => f.original_name === 'manual.pdf')!;
   assert(pdfEntry.mime_type === 'application/pdf', 'PDF entries must carry application/pdf');
-  assert(!fs.readdirSync(docDir).some((f) => f.endsWith('.html')), 'Active content must still be skipped');
+  assert(
+    !fs.readdirSync(docDir).some((f) => f.endsWith('.html')),
+    'Active content must still be skipped',
+  );
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

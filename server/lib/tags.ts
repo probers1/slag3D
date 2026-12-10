@@ -34,11 +34,15 @@ const TAG_SELECT = `
  * The Tags manager needs unused tags to stay visible after their last item is deleted.
  */
 export function getTagsWithCounts(): TagRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     ${TAG_SELECT}
     GROUP BY t.id
     ORDER BY count DESC, t.name ASC
-  `).all() as TagRow[];
+  `,
+    )
+    .all() as TagRow[];
 }
 
 export function getTagById(id: string): TagRow | undefined {
@@ -46,7 +50,8 @@ export function getTagById(id: string): TagRow | undefined {
 }
 
 export function getTagByName(name: string): TagRow | undefined {
-  return db.prepare(`${TAG_SELECT} WHERE t.name = ? COLLATE NOCASE GROUP BY t.id`).get(name) as TagRow | undefined;
+  return db.prepare(`${TAG_SELECT} WHERE t.name = ? COLLATE NOCASE GROUP BY t.id`).get(name) as
+    TagRow | undefined;
 }
 
 /**
@@ -102,7 +107,7 @@ export function normalizeTagDescription(value: unknown, strict = true): string {
   if (cleaned.length > TAG_DESCRIPTION_MAX_LENGTH) {
     if (strict) {
       throw new TagValidationError(
-        `Tag description must be ${TAG_DESCRIPTION_MAX_LENGTH} characters or fewer`
+        `Tag description must be ${TAG_DESCRIPTION_MAX_LENGTH} characters or fewer`,
       );
     }
     return cleaned.slice(0, TAG_DESCRIPTION_MAX_LENGTH);
@@ -119,33 +124,41 @@ export function createTag(input: {
   const color = normalizeTagColor(input.color);
   const description = normalizeTagDescription(input.description);
 
-  db.prepare(`
+  db.prepare(
+    `
     INSERT OR IGNORE INTO tags (id, name, color, description)
     VALUES (?, ?, ?, ?)
-  `).run(uuidv4(), name, color, description);
+  `,
+  ).run(uuidv4(), name, color, description);
 
   return getTagByName(name)!;
 }
 
 export function updateTag(
   id: string,
-  input: { name: unknown; color?: unknown; description?: unknown }
+  input: { name: unknown; color?: unknown; description?: unknown },
 ): TagRow | null {
   const existing = getTagById(id);
   if (!existing) return null;
 
   const name = normalizeTagName(input.name)!;
-  const conflict = db.prepare(`
+  const conflict = db
+    .prepare(
+      `
     SELECT id FROM tags WHERE name = ? COLLATE NOCASE AND id <> ?
-  `).get(name, id) as { id: string } | undefined;
+  `,
+    )
+    .get(name, id) as { id: string } | undefined;
   if (conflict) throw new TagConflictError('Another tag already uses that name');
 
   const color = normalizeTagColor(input.color);
   const description = normalizeTagDescription(input.description);
 
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE tags SET name = ?, color = ?, description = ? WHERE id = ?
-  `).run(name, color, description, id);
+  `,
+  ).run(name, color, description, id);
 
   return getTagById(id)!;
 }
@@ -187,7 +200,10 @@ function parseTagNames(input: string | string[] | undefined | null): string[] {
  * Replace the set of tags attached to an item. Kept here (and re-exported by
  * models.ts) so uploads, metadata edits and tests share one implementation.
  */
-export function syncModelTags(modelId: string, tagsInput: string | string[] | undefined | null): void {
+export function syncModelTags(
+  modelId: string,
+  tagsInput: string | string[] | undefined | null,
+): void {
   const names = parseTagNames(tagsInput);
 
   const replace = db.transaction(() => {

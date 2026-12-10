@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Filter, RefreshCw, X, Folder, Upload, ChevronLeft, ChevronRight, Layers, Tag } from 'lucide-react';
+import {
+  Search,
+  Filter,
+  RefreshCw,
+  X,
+  Folder,
+  Upload,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Tag,
+} from 'lucide-react';
 import { User, ModelItem, CollectionItem, TagItem } from './types';
 import { Navbar } from './components/Navbar';
 import { ModelCard } from './components/ModelCard';
@@ -10,14 +21,23 @@ import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { LoginModal } from './components/LoginModal';
 import { ModelViewerModal } from './components/ModelViewerModal';
 import { TagsPanel } from './components/TagsPanel';
-import { apiFetch, getStoredToken, setStoredToken, setStoredUser, getStoredCsrfToken, setStoredCsrfToken } from './utils/api';
+import {
+  apiFetch,
+  getStoredToken,
+  setStoredToken,
+  setStoredUser,
+  getStoredCsrfToken,
+  setStoredCsrfToken,
+} from './utils/api';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   // Filter and pagination state
-  const [activeTab, setActiveTab] = useState<'all' | 'mine' | 'favorites' | 'collections' | 'tags'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'mine' | 'favorites' | 'collections' | 'tags'>(
+    'all',
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
@@ -105,10 +125,10 @@ export default function App() {
         setSelectedTag((current) =>
           current && !list.some((tag) => tag.name.toLowerCase() === current.toLowerCase())
             ? null
-            : current
+            : current,
         );
       } else if (res.status === 401) {
-        // Session expired - re-check auth  
+        // Session expired - re-check auth
         console.warn('[SLAG3D] Tags fetch returned 401');
         checkAuth();
       }
@@ -147,7 +167,15 @@ export default function App() {
     } finally {
       setLoadingModels(false);
     }
-  }, [currentUser, activeTab, searchQuery, selectedTag, selectedCollectionId, currentPage, itemsPerPage]);
+  }, [
+    currentUser,
+    activeTab,
+    searchQuery,
+    selectedTag,
+    selectedCollectionId,
+    currentPage,
+    itemsPerPage,
+  ]);
 
   useEffect(() => {
     if (authChecked) fetchTags();
@@ -191,7 +219,7 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setModels((prev) =>
-          prev.map((m) => (m.id === id ? { ...m, is_favorited: data.is_favorited } : m))
+          prev.map((m) => (m.id === id ? { ...m, is_favorited: data.is_favorited } : m)),
         );
       }
     } catch (err) {
@@ -206,7 +234,7 @@ export default function App() {
       const res = await apiFetch(`/api/models/${id}/regenerate-thumbnail`, { method: 'POST' });
       if (res.ok) {
         setModels((prev) =>
-          prev.map((m) => (m.id === id ? { ...m, thumbnail_status: 'pending' } : m))
+          prev.map((m) => (m.id === id ? { ...m, thumbnail_status: 'pending' } : m)),
         );
       }
     } catch (err) {
@@ -229,7 +257,11 @@ export default function App() {
   };
 
   // Collection CRUD handlers
-  const handleCreateCollection = async (name: string, description: string, parentId: string | null) => {
+  const handleCreateCollection = async (
+    name: string,
+    description: string,
+    parentId: string | null,
+  ) => {
     try {
       const res = await apiFetch('/api/collections', {
         method: 'POST',
@@ -237,7 +269,7 @@ export default function App() {
         body: JSON.stringify({ name, description, parent_folder_id: parentId }),
       });
       if (res.ok) {
-        fetchCollections();  // Only needs to refresh collections list
+        fetchCollections(); // Only needs to refresh collections list
       } else {
         const data = await res.json();
         alert(data.error || 'Failed to create collection');
@@ -255,7 +287,7 @@ export default function App() {
         body: JSON.stringify({ name }),
       });
       if (res.ok) {
-        fetchCollections();  // Only needs to refresh collections list
+        fetchCollections(); // Only needs to refresh collections list
       } else {
         const data = await res.json();
         alert(data.error || 'Failed to rename collection');
@@ -270,7 +302,7 @@ export default function App() {
       const res = await apiFetch(`/api/collections/${id}`, { method: 'DELETE' });
       if (res.ok) {
         if (selectedCollectionId === id) setSelectedCollectionId(null);
-        fetchCollections();  // Only needs to refresh collections list
+        fetchCollections(); // Only needs to refresh collections list
       }
     } catch (err) {
       console.error('Delete collection error:', err);
@@ -312,7 +344,8 @@ export default function App() {
               Welcome to SLAG3D
             </h1>
             <p className="text-sm text-neutral-400 max-w-md mb-6">
-              Your self-hosted 3D printer asset vault with automated 512×512 headless renders, slicing mesh analytics, and hierarchical collections.
+              Your self-hosted 3D printer asset vault with automated 512×512 headless renders,
+              slicing mesh analytics, and hierarchical collections.
             </p>
             <button
               onClick={() => setIsLoginOpen(true)}
@@ -368,7 +401,8 @@ export default function App() {
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-950/60 border border-blue-800/60 text-blue-300 rounded-lg text-xs">
                     <Folder className="w-3.5 h-3.5 text-blue-400" />
                     <span>
-                      Folder: {collections.find((c) => c.id === selectedCollectionId)?.name || 'Custom'}
+                      Folder:{' '}
+                      {collections.find((c) => c.id === selectedCollectionId)?.name || 'Custom'}
                     </span>
                     <button
                       onClick={() => setSelectedCollectionId(null)}
@@ -518,8 +552,10 @@ export default function App() {
                         onThumbnailUpdated={(id, thumb) => {
                           setModels((prev) =>
                             prev.map((item) =>
-                              item.id === id ? { ...item, thumbnail_path: thumb, thumbnail_status: 'completed' } : item
-                            )
+                              item.id === id
+                                ? { ...item, thumbnail_path: thumb, thumbnail_status: 'completed' }
+                                : item,
+                            ),
                           );
                         }}
                       />
@@ -579,7 +615,7 @@ export default function App() {
           onClose={() => setIsUploadOpen(false)}
           onUploadSuccess={() => {
             fetchModels();
-            fetchTags();            
+            fetchTags();
           }}
         />
       )}
@@ -594,9 +630,7 @@ export default function App() {
       )}
 
       {/* Change Password Modal */}
-      {isPasswordModalOpen && (
-        <ChangePasswordModal onClose={() => setIsPasswordModalOpen(false)} />
-      )}
+      {isPasswordModalOpen && <ChangePasswordModal onClose={() => setIsPasswordModalOpen(false)} />}
 
       {/* Sign In Modal */}
       {isLoginOpen && (

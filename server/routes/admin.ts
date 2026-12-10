@@ -9,14 +9,23 @@ import { validatePasswordStrength } from '../lib/passwordValidation.ts';
 import { THUMBNAILS_DIR, resolveUploadsPath } from '../paths.ts';
 import { enqueueThumbnailRender } from '../../lib/queue.ts';
 import { uploadMiddleware } from '../upload.ts';
-import { uploadableExtensionOf, mimeTypeForExtension, modelExtensionOf, documentExtensionOf } from '../lib/uploadSecurity';
+import {
+  uploadableExtensionOf,
+  mimeTypeForExtension,
+  modelExtensionOf,
+  documentExtensionOf,
+} from '../lib/uploadSecurity';
 
 const router = Router();
 router.use(requireAdmin);
 
 // GET /api/admin/users
 router.get('/users', (req, res) => {
-  const users = db.prepare('SELECT id, username, role, created_at, is_deleted FROM users WHERE is_deleted = 0 ORDER BY created_at ASC').all();
+  const users = db
+    .prepare(
+      'SELECT id, username, role, created_at, is_deleted FROM users WHERE is_deleted = 0 ORDER BY created_at ASC',
+    )
+    .all();
   res.json({ users });
 });
 
@@ -33,13 +42,20 @@ router.post('/users', (req, res) => {
   }
 
   if (!validatePasswordStrength(password)) {
-    return res.status(400).json({ error: 'Password must be at least 12 characters, include one uppercase letter and one number' });
+    return res
+      .status(400)
+      .json({
+        error:
+          'Password must be at least 12 characters, include one uppercase letter and one number',
+      });
   }
 
   const userRole = role === 'admin' ? 'admin' : 'user';
 
   // Check unique username
-  const existing = db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(cleanUsername);
+  const existing = db
+    .prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE')
+    .get(cleanUsername);
   if (existing) {
     return res.status(409).json({ error: 'Username is already taken' });
   }
@@ -47,12 +63,16 @@ router.post('/users', (req, res) => {
   const id = uuidv4();
   const passwordHash = bcrypt.hashSync(password, 10);
 
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO users (id, username, password_hash, role)
     VALUES (?, ?, ?, ?)
-  `).run(id, cleanUsername, passwordHash, userRole);
+  `,
+  ).run(id, cleanUsername, passwordHash, userRole);
 
-  const newUser = db.prepare('SELECT id, username, role, created_at FROM users WHERE id = ?').get(id);
+  const newUser = db
+    .prepare('SELECT id, username, role, created_at FROM users WHERE id = ?')
+    .get(id);
   res.status(201).json({ user: newUser });
 });
 
@@ -62,7 +82,12 @@ router.put('/users/:id/reset-password', (req, res) => {
   const { newPassword } = req.body;
 
   if (!validatePasswordStrength(newPassword)) {
-    return res.status(400).json({ error: 'New password must be at least 12 characters, include one uppercase letter and one number' });
+    return res
+      .status(400)
+      .json({
+        error:
+          'New password must be at least 12 characters, include one uppercase letter and one number',
+      });
   }
 
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
@@ -88,27 +113,36 @@ router.delete('/users/:id', (req, res) => {
     return res.status(400).json({ error: 'You cannot delete your own account' });
   }
 
-  const targetUser = db.prepare('SELECT id, role FROM users WHERE id = ?').get(id) as { id: string; role: string } | undefined;
+  const targetUser = db.prepare('SELECT id, role FROM users WHERE id = ?').get(id) as
+    { id: string; role: string } | undefined;
   if (!targetUser) {
     return res.status(404).json({ error: 'User not found' });
   }
 
   // Prevent deleting the last remaining active administrator
   if (targetUser.role === 'admin') {
-    const adminCountRow = db.prepare(`SELECT COUNT(*) as count FROM users WHERE role = 'admin' AND (is_deleted = 0 OR is_deleted IS NULL)`).get() as { count: number };
+    const adminCountRow = db
+      .prepare(
+        `SELECT COUNT(*) as count FROM users WHERE role = 'admin' AND (is_deleted = 0 OR is_deleted IS NULL)`,
+      )
+      .get() as { count: number };
     if (adminCountRow.count <= 1) {
-      return res.status(400).json({ error: 'Cannot delete the last remaining administrator account' });
+      return res
+        .status(400)
+        .json({ error: 'Cannot delete the last remaining administrator account' });
     }
   }
-  
+
   // Update soft-delete flag and timestamp if available
-  const userColumns = (db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>).map((c) => c.name);
+  const userColumns = (db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>).map(
+    (c) => c.name,
+  );
   const updateSql = userColumns.includes('deleted_at')
     ? `UPDATE users SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND is_deleted = 0`
     : `UPDATE users SET is_deleted = 1 WHERE id = ? AND is_deleted = 0`;
 
   const deletedRows = db.prepare(updateSql).run(id);
-  
+
   if (deletedRows.changes === 0) {
     return res.status(404).json({ error: 'User already deleted or not found' });
   }
@@ -122,12 +156,18 @@ router.delete('/users/:id', (req, res) => {
 
   // Check orphaned models belonging to deleted user
   try {
-    const modelsToArchive = db.prepare(`
+    const modelsToArchive = db
+      .prepare(
+        `
       SELECT id, title FROM models WHERE user_id = ?
-    `).all(id);
+    `,
+      )
+      .all(id);
 
     if (modelsToArchive.length > 0) {
-      console.log(`[DATA CLEANUP] ${modelsToArchive.length} models belong to deleted user ${id}. Data retained for recovery.`);
+      console.log(
+        `[DATA CLEANUP] ${modelsToArchive.length} models belong to deleted user ${id}. Data retained for recovery.`,
+      );
     }
   } catch (err: any) {
     console.warn('[ADMIN] Cleanup warning:', err?.message);
@@ -137,7 +177,18 @@ router.delete('/users/:id', (req, res) => {
 });
 
 // File types that can be imported
-const IMPORTABLE_EXTENSIONS = ['.stl', '.3mf', '.obj', '.scad', '.gcode', '.gco', '.g', '.step', '.stp', '.pdf'];
+const IMPORTABLE_EXTENSIONS = [
+  '.stl',
+  '.3mf',
+  '.obj',
+  '.scad',
+  '.gcode',
+  '.gco',
+  '.g',
+  '.step',
+  '.stp',
+  '.pdf',
+];
 
 // POST /api/admin/import/folder — Bulk import files from folder structure
 // Admin creates models based on folder hierarchy:
@@ -197,7 +248,14 @@ router.post('/import/local-folder', uploadMiddleware.array('files', 1000), async
     const modelDir = path.join(modelBaseDir, modelId);
     fs.mkdirSync(modelDir, { recursive: true });
 
-    const processedFiles: Array<{ id: string; originalName: string; mimeType: string; size: number; filePath: string; ext: string }> = [];
+    const processedFiles: Array<{
+      id: string;
+      originalName: string;
+      mimeType: string;
+      size: number;
+      filePath: string;
+      ext: string;
+    }> = [];
 
     for (const file of filesInFolder) {
       const fileExt = path.extname(file.originalname).toLowerCase();
@@ -214,27 +272,49 @@ router.post('/import/local-folder', uploadMiddleware.array('files', 1000), async
     }
 
     // Determine primary 3D file
-    let primaryFile = processedFiles.find(f => modelExtensionOf(f.originalName)) || processedFiles.sort((a, b) => b.size - a.size)[0];
+    let primaryFile =
+      processedFiles.find((f) => modelExtensionOf(f.originalName)) ||
+      processedFiles.sort((a, b) => b.size - a.size)[0];
     const itemType = modelExtensionOf(primaryFile.originalName) ? 'model' : 'document';
-    
-    db.prepare(`INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`).run(modelId, currentUserId, folderName, itemType);
 
-    processedFiles.forEach(f => {
+    db.prepare(
+      `INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`,
+    ).run(modelId, currentUserId, folderName, itemType);
+
+    processedFiles.forEach((f) => {
       const isPrimary = f.originalName === primaryFile.originalName ? 1 : 0;
-      db.prepare(`INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(f.id, modelId, path.basename(f.filePath), f.originalName, f.mimeType, f.size, `/uploads/models/${modelId}/${path.basename(f.filePath)}`, isPrimary);
+      db.prepare(
+        `INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        f.id,
+        modelId,
+        path.basename(f.filePath),
+        f.originalName,
+        f.mimeType,
+        f.size,
+        `/uploads/models/${modelId}/${path.basename(f.filePath)}`,
+        isPrimary,
+      );
     });
 
-    if (collectionId) db.prepare('INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)').run(collectionId, modelId);
-    
+    if (collectionId)
+      db.prepare(
+        'INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)',
+      ).run(collectionId, modelId);
+
     // Tag sync
     if (tags) {
-        const tagNames = tags.split(',').map((t: string) => t.trim()).filter((t: string) => t);
-        for(const t of tagNames) {
-            const existing = db.prepare('SELECT id FROM tags WHERE name = ? COLLATE NOCASE').get(t) as {id: string} | undefined;
-            const tagId = existing ? existing.id : uuidv4();
-            if(!existing) db.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(tagId, t);
-            db.prepare('INSERT INTO model_tags (tag_id, model_id) VALUES (?, ?)').run(tagId, modelId);
-        }
+      const tagNames = tags
+        .split(',')
+        .map((t: string) => t.trim())
+        .filter((t: string) => t);
+      for (const t of tagNames) {
+        const existing = db.prepare('SELECT id FROM tags WHERE name = ? COLLATE NOCASE').get(t) as
+          { id: string } | undefined;
+        const tagId = existing ? existing.id : uuidv4();
+        if (!existing) db.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(tagId, t);
+        db.prepare('INSERT INTO model_tags (tag_id, model_id) VALUES (?, ?)').run(tagId, modelId);
+      }
     }
 
     results.push({ modelId, title: folderName, fileCount: processedFiles.length });
@@ -245,18 +325,35 @@ router.post('/import/local-folder', uploadMiddleware.array('files', 1000), async
     const modelId = uuidv4();
     const modelDir = path.join(modelBaseDir, modelId);
     fs.mkdirSync(modelDir, { recursive: true });
-    
+
     const fileExt = path.extname(file.originalname).toLowerCase();
     const destPath = path.join(modelDir, `${modelId}${fileExt}`);
     fs.renameSync(file.path, destPath);
 
-    db.prepare(`INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`).run(modelId, currentUserId, path.parse(file.originalname).name, documentExtensionOf(file.originalname) ? 'document' : 'model');
-    db.prepare(`INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(uuidv4(), modelId, path.basename(destPath), file.originalname, mimeTypeForExtension(fileExt), file.size, `/uploads/models/${modelId}/${path.basename(destPath)}`, 1);
+    db.prepare(
+      `INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`,
+    ).run(
+      modelId,
+      currentUserId,
+      path.parse(file.originalname).name,
+      documentExtensionOf(file.originalname) ? 'document' : 'model',
+    );
+    db.prepare(
+      `INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      uuidv4(),
+      modelId,
+      path.basename(destPath),
+      file.originalname,
+      mimeTypeForExtension(fileExt),
+      file.size,
+      `/uploads/models/${modelId}/${path.basename(destPath)}`,
+      1,
+    );
 
     results.push({ modelId, title: file.originalname, fileCount: 1 });
   }
 
   res.json({ message: 'Import complete', results });
-
 });
 export default router;
