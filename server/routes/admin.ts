@@ -3,17 +3,19 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import path from 'path';
 import fs from 'fs';
+import rateLimit from 'express-rate-limit';
 import { db } from '../db.ts';
 import { requireAdmin } from '../middleware.ts';
 import { validatePasswordStrength } from '../lib/passwordValidation.ts';
-import { THUMBNAILS_DIR, resolveUploadsPath } from '../paths.ts';
+import { resolveUploadsPath } from '../paths.ts';
 import { enqueueThumbnailRender } from '../../lib/queue.ts';
 import { uploadMiddleware } from '../upload.ts';
+import { syncModelTags } from '../lib/tags.ts';
 import {
-  uploadableExtensionOf,
   mimeTypeForExtension,
   modelExtensionOf,
   documentExtensionOf,
+  isArchiveExtension,
 } from '../lib/uploadSecurity';
 
 const router = Router();
@@ -176,184 +178,226 @@ router.delete('/users/:id', (req, res) => {
   res.json({ message: `User soft-deleted successfully` });
 });
 
-// File types that can be imported
-const IMPORTABLE_EXTENSIONS = [
-  '.stl',
-  '.3mf',
-  '.obj',
-  '.scad',
-  '.gcode',
-  '.gco',
-  '.g',
-  '.step',
-  '.stp',
-  '.pdf',
-];
-
-// POST /api/admin/import/folder — Bulk import files from folder structure
-// Admin creates models based on folder hierarchy:
-// - Files in root folder → each becomes a separate model
-// - Files in subfolders → all files in a subfolder become one model
-router.post('/import/folder', async (req, res) => {
-  const { folderPath, collectionId, tags, userId } = req.body;
-  const currentUserId = req.userId || req.session?.userId;
-
-  if (!folderPath || typeof folderPath !== 'string') {
-    return res.status(400).json({ error: 'folderPath is required' });
-  }
+// POST /api/admin/import/local-folder — Bulk import a local folder (admin only).
+// Root-level files each become a separate model; files inside a subfolder are
+// combined into one model titled after the folder.
+const folderImportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10, // Maximum 10 folder imports per hour per IP
+  message: { error: 'Too many folder imports. Please slow down. Try again in an hour.' },
+  standardHeaders: true,
 });
 
-router.post('/import/local-folder', uploadMiddleware.array('files', 1000), async (req, res) => {
-  const files = (req.files as Express.Multer.File[]) || [];
-  const relativePaths = JSON.parse(req.body.relativePaths || '[]');
-  const collectionId = req.body.collectionId || null;
-  const tags = req.body.tags || null;
-  const currentUserId = req.session.userId || (req as any).userId;
+router.post(
+  '/import/local-folder',
+  folderImportLimiter,
+  uploadMiddleware.array('files', 100),
+  async (req, res) => {
+    const files = (req.files as Express.Multer.File[]) || [];
 
-  if (files.length === 0) {
-    return res.status(400).json({ error: 'No files provided' });
-  }
-
-  // Map files to their relative paths and structure them
-  const uploadsDir = resolveUploadsPath('/uploads');
-  const modelBaseDir = path.join(uploadsDir, 'models');
-  if (!fs.existsSync(modelBaseDir)) fs.mkdirSync(modelBaseDir, { recursive: true });
-
-  const results: { modelId: string; title: string; fileCount: number; error?: string }[] = [];
-
-  // Group files by top-level directory (if relative path is "Folder/file.stl", group is "Folder")
-  // Or if "file.stl", group is null (separate model)
-  const grouped: Record<string, Express.Multer.File[]> = {};
-  const ungrouped: Express.Multer.File[] = [];
-
-  files.forEach((file, index) => {
-    const relPath = relativePaths[index] || file.originalname;
-    // webkitRelativePath always starts with the selected base folder name,
-    // e.g. "MyFolder/file.stl" or "MyFolder/Sub/file.stl". Drop that first
-    // segment so root-level files are ungrouped and subfolders are relative.
-    const parts = relPath.split(path.sep).slice(1);
-    // Group by immediate parent directory (all parts except filename)
-    const parentDir = parts.slice(0, -1).join(path.sep);
-    if (parentDir) {
-      if (!grouped[parentDir]) grouped[parentDir] = [];
-      grouped[parentDir].push(file);
-    } else {
-      ungrouped.push(file);
-    }
-  });
-
-  // Process grouped (folders -> model)
-  for (const [folderName, filesInFolder] of Object.entries(grouped)) {
-    const modelId = uuidv4();
-    const modelDir = path.join(modelBaseDir, modelId);
-    fs.mkdirSync(modelDir, { recursive: true });
-
-    const processedFiles: Array<{
-      id: string;
-      originalName: string;
-      mimeType: string;
-      size: number;
-      filePath: string;
-      ext: string;
-    }> = [];
-
-    for (const file of filesInFolder) {
-      const fileExt = path.extname(file.originalname).toLowerCase();
-      const destPath = path.join(modelDir, `${uuidv4()}${fileExt}`);
-      fs.renameSync(file.path, destPath);
-      processedFiles.push({
-        id: uuidv4(),
-        originalName: file.originalname,
-        mimeType: mimeTypeForExtension(fileExt),
-        size: file.size,
-        filePath: destPath,
-        ext: fileExt,
-      });
+    let relativePaths: string[] = [];
+    try {
+      const parsed = JSON.parse(req.body.relativePaths || '[]');
+      if (Array.isArray(parsed)) relativePaths = parsed.map((p) => String(p));
+    } catch {
+      return res.status(400).json({ error: 'Malformed relativePaths payload' });
     }
 
-    // Determine primary 3D file
-    let primaryFile =
-      processedFiles.find((f) => modelExtensionOf(f.originalName)) ||
-      processedFiles.sort((a, b) => b.size - a.size)[0];
-    const itemType = modelExtensionOf(primaryFile.originalName) ? 'model' : 'document';
+    const collectionId = req.body.collectionId || null;
+    const tags = req.body.tags || null;
+    const currentUserId = req.session.userId || (req as any).userId;
 
-    db.prepare(
-      `INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`,
-    ).run(modelId, currentUserId, folderName, itemType);
+    if (files.length === 0) {
+      return res.status(400).json({ error: 'No files provided' });
+    }
 
-    processedFiles.forEach((f) => {
-      const isPrimary = f.originalName === primaryFile.originalName ? 1 : 0;
-      db.prepare(
-        `INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(
-        f.id,
-        modelId,
-        path.basename(f.filePath),
-        f.originalName,
-        f.mimeType,
-        f.size,
-        `/uploads/models/${modelId}/${path.basename(f.filePath)}`,
-        isPrimary,
-      );
-    });
-
-    if (collectionId)
-      db.prepare(
-        'INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)',
-      ).run(collectionId, modelId);
-
-    // Tag sync
-    if (tags) {
-      const tagNames = tags
-        .split(',')
-        .map((t: string) => t.trim())
-        .filter((t: string) => t);
-      for (const t of tagNames) {
-        const existing = db.prepare('SELECT id FROM tags WHERE name = ? COLLATE NOCASE').get(t) as
-          { id: string } | undefined;
-        const tagId = existing ? existing.id : uuidv4();
-        if (!existing) db.prepare('INSERT INTO tags (id, name) VALUES (?, ?)').run(tagId, t);
-        db.prepare('INSERT INTO model_tags (tag_id, model_id) VALUES (?, ?)').run(tagId, modelId);
+    // Archives are not extracted by folder import — they belong in the regular
+    // upload flow (POST /api/models), which extracts zip/7z into one model.
+    for (const file of files) {
+      if (isArchiveExtension(file.originalname)) {
+        return res.status(400).json({
+          error: `Archives (.zip/.7z) cannot be imported via folder import: ${file.originalname}. Use the regular Upload Model flow instead.`,
+        });
       }
     }
 
-    results.push({ modelId, title: folderName, fileCount: processedFiles.length });
-  }
+    const uploadsDir = resolveUploadsPath('/uploads');
+    const modelBaseDir = path.join(uploadsDir, 'models');
+    if (!fs.existsSync(modelBaseDir)) fs.mkdirSync(modelBaseDir, { recursive: true });
 
-  // Process ungrouped (files -> separate models)
-  for (const file of ungrouped) {
-    const modelId = uuidv4();
-    const modelDir = path.join(modelBaseDir, modelId);
-    fs.mkdirSync(modelDir, { recursive: true });
+    const results: { modelId: string; title: string; fileCount: number; error?: string }[] = [];
 
-    const fileExt = path.extname(file.originalname).toLowerCase();
-    const destPath = path.join(modelDir, `${modelId}${fileExt}`);
-    fs.renameSync(file.path, destPath);
+    // Group by immediate parent directory. webkitRelativePath always uses '/'
+    // and always starts with the selected base folder name — drop that segment
+    // so root-level files are ungrouped and subfolders are relative.
+    const grouped: Record<string, Express.Multer.File[]> = {};
+    const ungrouped: Express.Multer.File[] = [];
 
-    db.prepare(
-      `INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`,
-    ).run(
-      modelId,
-      currentUserId,
-      path.parse(file.originalname).name,
-      documentExtensionOf(file.originalname) ? 'document' : 'model',
+    files.forEach((file, index) => {
+      const relPath = relativePaths[index] || file.originalname;
+      const parts = relPath.split('/').slice(1);
+      const parentDir = parts.slice(0, -1).join('/');
+      if (parentDir) {
+        if (!grouped[parentDir]) grouped[parentDir] = [];
+        grouped[parentDir].push(file);
+      } else {
+        ungrouped.push(file);
+      }
+    });
+
+    // Transactional model + file inserts so a failure never leaves a
+    // half-inserted model behind.
+    const insertModel = db.transaction(
+      (
+        modelId: string,
+        title: string,
+        itemType: string,
+        processedFiles: Array<{ id: string; originalName: string; mimeType: string; size: number; filePath: string }>,
+        primaryIndex: number,
+      ) => {
+        db.prepare(
+          `INSERT INTO models (id, user_id, title, item_type, thumbnail_status) VALUES (?, ?, ?, ?, 'pending')`,
+        ).run(modelId, currentUserId, title, itemType);
+
+        processedFiles.forEach((f, i) => {
+          db.prepare(
+            `INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(
+            f.id,
+            modelId,
+            path.basename(f.filePath),
+            f.originalName,
+            f.mimeType,
+            f.size,
+            `/uploads/models/${modelId}/${path.basename(f.filePath)}`,
+            i === primaryIndex ? 1 : 0,
+          );
+        });
+
+        if (collectionId) {
+          db.prepare(
+            'INSERT OR IGNORE INTO collection_models (collection_id, model_id) VALUES (?, ?)',
+          ).run(collectionId, modelId);
+        }
+      },
     );
-    db.prepare(
-      `INSERT INTO files (id, model_id, filename, original_name, mime_type, file_size, file_path, is_primary_3d) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      uuidv4(),
-      modelId,
-      path.basename(destPath),
-      file.originalname,
-      mimeTypeForExtension(fileExt),
-      file.size,
-      `/uploads/models/${modelId}/${path.basename(destPath)}`,
-      1,
-    );
 
-    results.push({ modelId, title: file.originalname, fileCount: 1 });
-  }
+    // Queue the headless thumbnail render like the regular upload flow does,
+    // otherwise imported models stay 'pending' forever server-side.
+    const queueThumbnail = (
+      modelId: string,
+      primaryPublicPath: string,
+      originalName: string,
+    ) => {
+      const primaryExt = path.extname(originalName).toLowerCase().replace('.', '');
+      enqueueThumbnailRender({
+        modelId,
+        // Public path form, like the regular upload flow: resolveUploadsPath
+        // expects /uploads/... and must never receive an absolute path.
+        filePath: resolveUploadsPath(primaryPublicPath),
+        fileType:
+          primaryExt === 'pdf'
+            ? 'pdf'
+            : ['stl', 'obj', '3mf'].includes(primaryExt)
+              ? (primaryExt as 'stl' | 'obj' | '3mf')
+              : 'stl',
+      });
+    };
 
-  res.json({ message: 'Import complete', results });
-});
+    // Grouped: subfolder -> one combined model titled after the folder.
+    for (const [folderName, filesInFolder] of Object.entries(grouped)) {
+      const modelId = uuidv4();
+      const modelDir = path.join(modelBaseDir, modelId);
+      try {
+        fs.mkdirSync(modelDir, { recursive: true });
+
+        const processedFiles = filesInFolder.map((file) => {
+          const fileExt = path.extname(file.originalname).toLowerCase();
+          const destPath = path.join(modelDir, `${uuidv4()}${fileExt}`);
+          fs.renameSync(file.path, destPath);
+          return {
+            id: uuidv4(),
+            originalName: file.originalname,
+            mimeType: mimeTypeForExtension(fileExt),
+            size: file.size,
+            filePath: destPath,
+          };
+        });
+
+        let primaryIndex = processedFiles.findIndex((f) => modelExtensionOf(f.originalName));
+        if (primaryIndex < 0) {
+          primaryIndex = processedFiles.reduce(
+            (best, f, i) => (f.size > processedFiles[best].size ? i : best),
+            0,
+          );
+        }
+        const primaryFile = processedFiles[primaryIndex];
+        const itemType = modelExtensionOf(primaryFile.originalName) ? 'model' : 'document';
+
+        insertModel(modelId, folderName, itemType, processedFiles, primaryIndex);
+        if (tags) syncModelTags(modelId, tags);
+        queueThumbnail(
+          modelId,
+          '/uploads/models/' + modelId + '/' + path.basename(primaryFile.filePath),
+          primaryFile.originalName,
+        );
+
+        results.push({ modelId, title: folderName, fileCount: processedFiles.length });
+      } catch (err: any) {
+        fs.rmSync(modelDir, { recursive: true, force: true });
+        results.push({
+          modelId,
+          title: folderName,
+          fileCount: filesInFolder.length,
+          error: err?.message || 'Import failed',
+        });
+      }
+    }
+
+    // Ungrouped: root-level file -> separate model.
+    for (const file of ungrouped) {
+      const modelId = uuidv4();
+      const modelDir = path.join(modelBaseDir, modelId);
+      try {
+        fs.mkdirSync(modelDir, { recursive: true });
+
+        const fileExt = path.extname(file.originalname).toLowerCase();
+        const destPath = path.join(modelDir, `${modelId}${fileExt}`);
+        fs.renameSync(file.path, destPath);
+
+        const processedFiles = [
+          {
+            id: uuidv4(),
+            originalName: file.originalname,
+            mimeType: mimeTypeForExtension(fileExt),
+            size: file.size,
+            filePath: destPath,
+          },
+        ];
+
+        const itemType = documentExtensionOf(file.originalname) ? 'document' : 'model';
+        insertModel(modelId, path.parse(file.originalname).name, itemType, processedFiles, 0);
+        if (tags) syncModelTags(modelId, tags);
+        queueThumbnail(
+          modelId,
+          '/uploads/models/' + modelId + '/' + path.basename(processedFiles[0].filePath),
+          processedFiles[0].originalName,
+        );
+
+        results.push({ modelId, title: file.originalname, fileCount: 1 });
+      } catch (err: any) {
+        fs.rmSync(modelDir, { recursive: true, force: true });
+        results.push({
+          modelId,
+          title: file.originalname,
+          fileCount: 1,
+          error: err?.message || 'Import failed',
+        });
+      }
+    }
+
+    res.json({ message: 'Import complete', results });
+  },
+);
+
 export default router;

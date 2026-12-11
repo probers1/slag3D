@@ -10,7 +10,6 @@ import {
   Download,
   Upload,
   DatabaseBackup,
-  Folder,
 } from 'lucide-react';
 import { ErrorBoundary } from './ErrorBoundary';
 import { User, CollectionItem } from '../types';
@@ -44,13 +43,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
   const [restoring, setRestoring] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  // Folder import states
-  const [importCollectionId, setImportCollectionId] = useState('');
-  const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
-  const [importTags, setImportTags] = useState('');
-  const [importing, setImporting] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const folderInputRef = React.useRef<HTMLInputElement>(null);
 
   const fetchUsers = async () => {
     try {
@@ -214,52 +207,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
       setError(err.message);
     } finally {
       setRestoring(false);
-      if (folderInputRef.current) folderInputRef.current.value = '';
     }
   };
 
-  const handleFolderImport = async () => {
-    const files = selectedFiles;
-    if (!files || files.length === 0) return;
-
-    setError(null);
-    setSuccess(null);
-    setImporting(true);
-
-    const formData = new FormData();
-    const relativePaths: string[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i] as any;
-      formData.append('files', file);
-      relativePaths.push(file.webkitRelativePath || file.name);
-    }
-    formData.append('relativePaths', JSON.stringify(relativePaths));
-    formData.append('collectionId', importCollectionId || '');
-    formData.append('tags', importTags || '');
-
-    try {
-      const res = await apiFetch('/api/admin/import/local-folder', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error || 'Failed to import local folder');
-      }
-
-      setSuccess('Folder imported successfully');
-      setSelectedFiles(null);
-      setImportCollectionId('');
-      setImportTags('');
-      setTimeout(() => setSuccess(null), 3000);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setImporting(false);
-    }
-  };
 
   return (
     <ErrorBoundary>
@@ -508,39 +458,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({ currentUserId, collectio
               </div>
             </div>
 
-            {/* Bulk Folder Import Section */}
-            <div className="bg-[#202028] border border-[#2e2e3a] rounded-xl p-4">
-              <h3 className="text-xs font-bold text-white flex items-center gap-2 mb-4">
-                <Folder className="w-4 h-4 text-cyan-400" />
-                Bulk Folder Import
-              </h3>
-
-              <p className="text-xs text-neutral-400 mb-3">
-                Select a local folder to import files with structure intact:
-              </p>
-
-              <button
-                onClick={() => folderInputRef.current?.click()}
-                className="w-full mb-2 px-3 py-1.5 text-xs font-medium text-cyan-400 bg-[#141417] border border-cyan-800 rounded-lg hover:bg-cyan-900/20 transition-colors text-center"
-              >
-                {selectedFiles ? `${selectedFiles.length} files selected` : 'Select Folder'}
-              </button>
-              <input
-                type="file"
-                className="hidden"
-                {...({ webkitdirectory: '', directory: '' } as any)}
-                multiple
-                ref={folderInputRef}
-                onChange={(e) => setSelectedFiles(e.target.files)}
-              />
-              <button
-                onClick={handleFolderImport}
-                disabled={importing || !selectedFiles}
-                className="w-full px-3 py-1.5 text-xs font-medium text-white bg-cyan-600 hover:bg-cyan-500 disabled:bg-cyan-900/50 disabled:cursor-not-allowed rounded-lg transition-colors"
-              >
-                {importing ? 'Importing...' : 'Import Folder'}
-              </button>
-            </div>
           </div>
         </div>
       </div>

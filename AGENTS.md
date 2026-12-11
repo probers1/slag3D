@@ -45,7 +45,8 @@
   MIME types are also set in `server.ts`. Keep `modelExtensionOf()` 3D-only; PDFs use
   `documentExtensionOf()` / `uploadableExtensionOf()`. Active content (html/js/svg) stays blocked in
   archives. Caps: 300MB/file (`server/upload.ts`), 20 files for a new model upload and 10 per
-  "Add Files" request (`server/routes/models.ts`).
+  "Add Files" request (`server/routes/models.ts`), 100 files per folder import
+  (`server/routes/admin.ts`).
 - Supported 3D model extensions: `.stl`, `.obj`, `.3mf`, `.scad`, `.gcode`, `.gco`, `.g`, `.step`, `.stp`.
   MIME types: `model/stl`, `model/obj`, `model/3mf`, `text/plain` (scad), `text/x-gcode`, `model/step`.
 
@@ -73,6 +74,21 @@
   (`src/utils/api.ts`) adds Bearer + CSRF. Media anchors can append `?token=`.
 - `GET /api/models` searches title, description **and attachment filenames**. `item_type` is
   `model | document`; collections/favorites are unchanged by PDFs.
+
+## Folder import (admin only)
+
+- `POST /api/admin/import/local-folder` (`server/routes/admin.ts`, behind `requireAdmin`,
+  rate-limited 10/hr): multipart `files` + `relativePaths` (JSON array of
+  `webkitRelativePath`, split on `/` — never `path.sep`), optional `collectionId` and `tags`.
+  Root-level files each become a separate model; files under a subfolder combine into one model
+  titled after the folder. Primary 3D file = first `modelExtensionOf()` match, else largest file.
+  Archives are rejected (400) — they belong in the regular upload flow. Inserts are transactional
+  per model with directory cleanup on failure; tags go through `syncModelTags()`; thumbnails are
+  queued via `enqueueThumbnailRender()`.
+- UI: `src/components/FolderImportModal.tsx`, opened from the Navbar Upload split-button dropdown
+  ("Import Folder", admin-only) and the mobile menu. The old "Bulk Folder Import" section in
+  `AdminModal.tsx` was removed; the dead `/import/folder` stub and unused
+  `IMPORTABLE_EXTENSIONS` were deleted. Client caps: 100 files, images rejected.
 
 ## Tags
 

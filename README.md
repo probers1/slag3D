@@ -12,6 +12,7 @@ A self-hosted mesh repository and dashboard for 3D printer models, print farms, 
 | **3D Model Viewer**           | Embedded Three.js viewer (.stl, .3mf, .obj with OrbitControls, wireframe toggle)                                                                                 |
 | **Mesh Analytics**            | Bounding box, volume ($cm^3$), weight estimate, filament cost calculator                                                                                         |
 | **Archive Extraction**        | Multi-file uploads (.zip, .7z → auto-extract, detect primary 3D file; PDFs kept alongside models)                                                                |
+| **Folder Import**             | Admin-only bulk import of a local folder: root files become individual models, each subfolder becomes one combined model (max 100 files)                       |
 | **PDF Documents**             | Standalone PDF items and model attachments with an in-app pdf.js reader (page navigation, zoom, rotate, text search for text-based PDFs) and first-page previews |
 | **Tag Registry**              | Global colored tags with notes, usage counts, a manager page, and colored chips on items and filters                                                             |
 | **Collections & Folders**     | Nested folder hierarchy with model organization                                                                                                                  |
@@ -70,12 +71,22 @@ Generate secret: `openssl rand -base64 52`
 ## File Uploads
 
 **Allowed**: `.stl`, `.3mf`, `.obj`, `.pdf`, `.zip`, `.7z` (max 300MB per file; 20 files for a new upload, 10 per "Add Files" request)  
-**Rate limits**: general API 200 requests/minute per IP; uploads 30/hour per IP; auth endpoints 10 logins/15 min, 10 refreshes/hour, 20 logouts/hour per IP
+**Rate limits**: general API 200 requests/minute per IP; uploads 30/hour per IP; folder imports 10/hour per IP; auth endpoints 10 logins/15 min, 10 refreshes/hour, 20 logouts/hour per IP
 
 PDFs may be uploaded directly, added to an existing model, or included in `.zip`/`.7z` archives
 alongside 3D files. A PDF-only upload becomes a standalone document item; PDFs attached to a
 model stay attachments and never replace its primary 3D file. Security checks block executables,
 scripts, and image files, including inside archives.
+
+### Folder Import (admin only)
+
+Admins can import a whole local folder from the **Import Folder** entry under the Upload Model
+button in the navigation bar (or the mobile menu). Root-level files each become a separate model;
+all files inside a subfolder are combined into one model titled after the folder. The primary 3D
+file is picked automatically (largest 3D file, or largest file overall for PDF-only folders), tags
+and a collection can be assigned, and thumbnail renders are queued like normal uploads. Limits:
+100 files per import, 300MB per file. Archives (`.zip`/`.7z`) are rejected by folder import —
+use the regular upload flow, which extracts them into one model.
 
 ---
 
@@ -142,6 +153,7 @@ Schema version **6** — see [MIGRATION_GUIDE.md](./MIGRATION_GUIDE.md)
 | ------ | ------------------- | -------------------- | --------------------------------------------------------------------------------- |
 | GET    | `/api/models`       | ✓                    | Paginated search over title, description and attachment filenames (tags, filters) |
 | POST   | `/api/models`       | ✓                    | Multi-file upload or archive extraction                                           |
+| POST   | `/api/admin/import/local-folder` | Admin | Bulk folder import: root files → separate models, subfolders → combined models |
 | GET    | `/api/tags`         | —                    | Public tag registry with usage counts                                             |
 | GET    | `/api/tags/:id`     | —                    | Public single-tag read                                                            |
 | POST   | `/api/tags`         | ✓                    | Create or reuse a global tag                                                      |

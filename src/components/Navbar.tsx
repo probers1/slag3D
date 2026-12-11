@@ -10,6 +10,7 @@ import {
   Menu,
   X,
   ChevronDown,
+  Folder,
 } from 'lucide-react';
 import { User } from '../types';
 
@@ -18,6 +19,7 @@ interface NavbarProps {
   activeTab: 'all' | 'mine' | 'favorites' | 'collections' | 'tags';
   onTabChange: (tab: 'all' | 'mine' | 'favorites' | 'collections' | 'tags') => void;
   onOpenUpload: () => void;
+  onOpenFolderImport: () => void;
   onOpenAdmin: () => void;
   onOpenPasswordModal: () => void;
   onLogout: () => void;
@@ -29,6 +31,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   onTabChange,
   onOpenUpload,
+  onOpenFolderImport,
   onOpenAdmin,
   onOpenPasswordModal,
   onLogout,
@@ -37,6 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isOverflowing, setIsOverflowing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
+  const [isUploadDropdownOpen, setIsUploadDropdownOpen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const wordmarkRef = useRef<HTMLDivElement>(null);
@@ -103,17 +107,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
         setIsUserDropdownOpen(false);
+        setIsUploadDropdownOpen(false);
       }
     };
 
-    if (isMenuOpen || isUserDropdownOpen) {
+    if (isMenuOpen || isUserDropdownOpen || isUploadDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isMenuOpen, isUserDropdownOpen]);
+  }, [isMenuOpen, isUserDropdownOpen, isUploadDropdownOpen]);
 
   return (
     <header className="sticky top-0 z-40 bg-[#16161a]/95 backdrop-blur-md border-b border-[#262630] px-4 lg:px-8 py-3.5">
@@ -203,13 +208,55 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               {user ? (
                 <>
-                  <button
-                    onClick={onOpenUpload}
-                    className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-500 shadow-md shadow-blue-600/20 active:scale-98 transition-all whitespace-nowrap shrink-0"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Upload Model
-                  </button>
+                  {/* Upload split button: main action + folder-import dropdown */}
+                  <div className="relative">
+                  <div className="flex items-stretch">
+                    <button
+                      onClick={onOpenUpload}
+                      className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-600 rounded-l-lg hover:bg-blue-500 shadow-md shadow-blue-600/20 active:scale-98 transition-all whitespace-nowrap shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Upload Model
+                    </button>
+                    <button
+                      onClick={() => setIsUploadDropdownOpen(!isUploadDropdownOpen)}
+                      title="Upload options"
+                      className="flex items-center px-1.5 bg-blue-600 rounded-r-lg hover:bg-blue-500 border-l border-blue-500/40 transition-all shrink-0"
+                    >
+                      <ChevronDown
+                        className={`w-3 h-3 text-white transition-all ${isUploadDropdownOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {isUploadDropdownOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-48 bg-[#1a1a20] border border-[#2d2d38] rounded-xl py-2 shadow-xl z-50">
+                      <button
+                        onClick={() => {
+                          onOpenUpload();
+                          setIsUploadDropdownOpen(false);
+                        }}
+                        className="flex items-center gap-2 w-full px-4 py-2 text-xs text-neutral-400 hover:text-white hover:bg-[#23232c] transition-all"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Files
+                      </button>
+                      {user.role === 'admin' && (
+                        <button
+                          onClick={() => {
+                            onOpenFolderImport();
+                            setIsUploadDropdownOpen(false);
+                          }}
+                          title="Admin only"
+                          className="flex items-center gap-2 w-full px-4 py-2 text-xs text-neutral-400 hover:text-cyan-400 hover:bg-[#23232c] transition-all"
+                        >
+                          <Folder className="w-3.5 h-3.5" />
+                          Import Folder
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  </div>
 
                   {/* User account dropdown trigger */}
                   <div className="relative">
@@ -371,6 +418,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <Upload className="w-4 h-4" />
                     Upload Model
                   </button>
+
+                  {user.role === 'admin' && (
+                    <button
+                      onClick={() => {
+                        onOpenFolderImport();
+                        setIsMenuOpen(false);
+                      }}
+                      title="Admin only"
+                      className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-cyan-400 bg-[#1f1f27] border border-cyan-800 rounded-lg hover:bg-cyan-900/20 transition-all justify-center"
+                    >
+                      <Folder className="w-4 h-4" />
+                      Import Folder
+                    </button>
+                  )}
 
                   {/* User account section - username triggers dropdown */}
                   <div

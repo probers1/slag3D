@@ -17,6 +17,7 @@ import { Navbar } from './components/Navbar';
 import { ModelCard } from './components/ModelCard';
 import { CollectionsDrawer } from './components/CollectionsDrawer';
 import { UploadModal } from './components/UploadModal';
+import { FolderImportModal } from './components/FolderImportModal';
 import { AdminModal } from './components/AdminModal';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { LoginModal } from './components/LoginModal';
@@ -56,6 +57,7 @@ export default function App() {
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isFolderImportOpen, setIsFolderImportOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -347,6 +349,7 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         onOpenUpload={() => setIsUploadOpen(true)}
+        onOpenFolderImport={() => setIsFolderImportOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
         onLogout={handleLogout}
@@ -686,6 +689,19 @@ export default function App() {
           availableTags={tags}
           onClose={() => setIsUploadOpen(false)}
           onUploadSuccess={() => {
+            fetchModels();
+            fetchTags();
+          }}
+        />
+      )}
+
+      {/* Folder Import Modal (admin only) */}
+      {isFolderImportOpen && currentUser?.role === 'admin' && (
+        <FolderImportModal
+          collections={collections}
+          availableTags={tags}
+          onClose={() => setIsFolderImportOpen(false)}
+          onImportSuccess={() => {
             fetchModels();
             fetchTags();
           }}
