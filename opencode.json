@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "ha-mcp": {
+      "type": "remote",
+      "url": "http://192.168.1.45:9584/private_dQHOfiDNfZkDNrY_xQKwEg",
+      "enabled": false
+    },
+    "browse": {
+      "type": "local",
+      "command": [
+        "/home/probers1/.local/bin/browse",
+        "mcp"
+      ],
+      "enabled": true
+    },
+    "web-search": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "open-websearch@latest"
+      ],
+      "enabled": true
+    },
+    "context7": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@upstash/context7-mcp@latest"
+      ],
+      "enabled": true
+    },
+    "solidcraft": {
+      "type": "local",
+      "command": [
+        "/home/probers1/.local/bin/solidcraft-cli",
+        "mcp"
+      ],
+      "enabled": false
+    }
+  }
+}

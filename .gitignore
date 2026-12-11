@@ -18,3 +18,4 @@ secrets/session_secret.txt
 /uploads/thumbnails/*
 !/uploads/thumbnails/.gitkeep
 .aistudio/
+opencode.jsonc
